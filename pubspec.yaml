@@ -1,0 +1,27 @@
+name: nuvia
+description: NUVIA – your intelligent sleep companion. Mobile frontend (Flutter).
+publish_to: 'none'
+version: 0.6.0+1
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1   # state management
+  go_router: ^14.6.2         # navigation
+  fl_chart: ^0.70.2          # charts
+  google_fonts: ^6.2.1       # Sora + Manrope typography
+  dio: ^5.7.0                # REST API client (Express.js backend)
+  cupertino_icons: ^1.0.8
+
+  material_ui: any
+  cupertino_ui: any
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true

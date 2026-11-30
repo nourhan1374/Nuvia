@@ -1,0 +1,96 @@
+# NUVIA – Smart Mattress App (Flutter)
+
+Royal-blue "night sky" design: glowing full moon, drifting clouds, Poppins
+type, rounded periwinkle cards and an illustrated sleeper on the mattress.
+Every number on screen comes from the five sensors inside the mattress.
+
+| Sensor | Bus | What the app shows |
+|---|---|---|
+| **ADXL355** accelerometer | SPI | Raw X/Y/Z acceleration (50 Hz), **heart rate (BCG)**, breathing rate, body movement (RMS) |
+| **FSR** force sensors | ADC | Load per zone (bar chart), total load, occupancy, left/right balance, bed exits |
+| **INMP441** microphone | I²S | Sound level (dB), snoring, coughing |
+| **SHT31** | I²C | Temperature, humidity |
+| **SGP30** | I²C | TVOC (ppb), eCO₂ (ppm) |
+
+There's no ECG trace, pressure heatmap, radar or pillow anywhere in the app.
+
+## Run in VS Code
+
+```bash
+cd nuvia
+flutter create --project-name nuvia --platforms android,ios .
+flutter pub get
+flutter run          # or press F5 in VS Code
+```
+
+Flutter 3.27+ is required. Fonts download on first launch, so the device needs
+internet. There is no demo account: tap **Create account** and register with a
+Gmail address. Accounts are static (kept in memory), so after a full app restart
+you create the account again until the backend is connected.
+
+## Screens
+
+- **Home**: welcome header, animated sleeper scene (the blanket breathes at the
+  ADXL355 breathing rate, the heart beats at the ADXL355 heart rate, and the
+  sensor nodes in the mattress pulse), bed time / alarm toggles, mode card,
+  5 live sensor tiles with sparklines, tonight's counters.
+- **Live**: pick a sensor and see its live charts (last 60 s) plus last night's
+  chart. Gauges for temperature, humidity (animated water) and air quality.
+- **History**: score ring, estimated sleep timeline, then one chart card per
+  sensor for the selected night. Week and month views and a calendar.
+- **Modes**: sleep calendar, program toggles (bed time, alarm, auto-track via
+  FSR, smart wake via ADXL355), the 9 modes and mode detail.
+- **AI**: summary, baseline chart, Guardians showing which sensors they use,
+  recommendations, plan, journal, and alerts with per-sensor evidence.
+- **Setup** (no radar): enter the mattress code → Wi-Fi → live self-test of
+  all 5 sensors → done.
+
+## Module ownership
+
+| Member | Folder |
+|---|---|
+| 1 | `features/user_management/`: splash, onboarding, login, register, setup, profile |
+| 2 | `features/live_monitoring/`: home + live sensor charts |
+| 3 | `features/sleep_analytics/`: history and reports |
+| 4 | `features/personalization/`: sleep program and modes |
+| 5 | `features/ai_guardians/`: insights, guardians, alerts |
+
+Shared code is in `core/`: theme, night-sky background, mattress scene,
+sensor charts and models.
+
+## Configure your FSR layout
+
+Edit one list in `lib/core/models/sensor_packet.dart`:
+
+```dart
+const kFsrZones = ['Upper left', 'Upper right', 'Lower left', 'Lower right'];
+```
+
+All FSR charts adapt to the number of zones. Even indexes count as left and
+odd indexes as right in the balance gauge.
+
+## Connecting the real ESP32
+
+`MockSensorService` produces data in exactly this shape. Replace its two
+streams with WebSocket streams:
+
+**1 Hz packet** → `SensorPacket.fromJson`
+
+```json
+{
+  "timestamp": "2026-11-27T02:14:05Z",
+  "adxl355": { "heart_rate": 61.8, "respiration_rate": 15.2, "movement": 0.06, "rms_mg": 3.9 },
+  "fsr":     { "load_kg": [14.1, 16.3, 11.2, 12.4], "occupied": true, "bed_exits": 0 },
+  "inmp441": { "db": 34.5, "snoring": false, "snore_count": 12, "cough_count": 1 },
+  "sht31":   { "temperature": 23.1, "humidity": 47.2 },
+  "sgp30":   { "tvoc": 142, "eco2": 618 },
+  "rssi": -54
+}
+```
+
+**Raw ADXL355** (for the live acceleration chart): batches of
+`{"x": mg, "y": mg, "z": mg}` with gravity removed, 50 Hz (e.g. 5 samples
+every 100 ms) → `List<Accel>`.
+
+If you use an SGP40/41 instead of the SGP30, change the TVOC/eCO₂ labels to
+"VOC index" in `sensor_chart.dart` and `live_sensors_screen.dart`.

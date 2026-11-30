@@ -1,0 +1,123 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../features/ai_guardians/alert_detail_screen.dart';
+import '../../features/ai_guardians/insights_screen.dart';
+import '../../features/ai_guardians/notifications_screen.dart';
+import '../../features/doctor/doctor_dashboard_screen.dart';
+import '../../features/doctor/patient_history_screen.dart';
+import '../../features/live_monitoring/home_screen.dart';
+import '../../features/live_monitoring/live_sensors_screen.dart';
+import '../../features/personalization/hub/mode_hub_screen.dart';
+import '../../features/personalization/mode_detail_screen.dart';
+import '../../features/personalization/modes_screen.dart';
+import '../../features/sleep_analytics/history_screen.dart';
+import '../../features/user_management/device_setup_screen.dart';
+import '../../features/user_management/forgot_password_screen.dart';
+import '../../features/user_management/login_screen.dart';
+import '../../features/user_management/onboarding_screen.dart';
+import '../../features/user_management/profile_screen.dart';
+import '../../features/user_management/register_screen.dart';
+import '../../features/user_management/splash_screen.dart';
+import 'main_shell.dart';
+
+final routerProvider = Provider<GoRouter>((ref) {
+  return GoRouter(
+    initialLocation: '/splash',
+    routes: [
+      // ── Module 1 (full-screen flows)
+      GoRoute(path: '/splash', pageBuilder: (c, s) => _fade(s, const SplashScreen())),
+      GoRoute(path: '/onboarding', pageBuilder: (c, s) => _fade(s, const OnboardingScreen())),
+      GoRoute(path: '/login', pageBuilder: (c, s) => _fade(s, const LoginScreen())),
+      GoRoute(path: '/register', pageBuilder: (c, s) => _slideUp(s, const RegisterScreen())),
+      GoRoute(path: '/forgot', pageBuilder: (c, s) => _slideUp(s, const ForgotPasswordScreen())),
+      GoRoute(path: '/pair', pageBuilder: (c, s) => _slideUp(s, const DeviceSetupScreen())),
+      GoRoute(path: '/profile', pageBuilder: (c, s) => _slideUp(s, const ProfileScreen())),
+
+      // ── Doctor mode (full-screen dashboard, no patient bottom bar)
+      GoRoute(
+        path: '/doctor',
+        pageBuilder: (c, s) => _fade(s, const DoctorDashboardScreen()),
+        routes: [
+          GoRoute(
+            path: 'patient/:id',
+            pageBuilder: (c, s) => _slideUp(s, PatientHistoryScreen(patientId: s.pathParameters['id']!)),
+          ),
+        ],
+      ),
+
+      // ── Mode space: each mode's own themed home (games, stories, tips…)
+      GoRoute(
+        path: '/hub/:id',
+        pageBuilder: (c, s) => _fade(s, ModeHubScreen(modeId: s.pathParameters['id']!)),
+      ),
+
+      // ── Module 5 (full-screen details)
+      GoRoute(path: '/notifications', pageBuilder: (c, s) => _slideUp(s, const NotificationsScreen())),
+      GoRoute(
+        path: '/alert/:id',
+        pageBuilder: (c, s) => _slideUp(s, AlertDetailScreen(alertId: s.pathParameters['id']!)),
+      ),
+
+      // ── Main app with the animated bottom navigation
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => MainShell(shell: shell),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/home', pageBuilder: (c, s) => _fade(s, const HomeScreen())),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/live', pageBuilder: (c, s) => _fade(s, const LiveSensorsScreen())),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/history', pageBuilder: (c, s) => _fade(s, const HistoryScreen())),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/modes',
+              pageBuilder: (c, s) => _fade(s, const ModesScreen()),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  pageBuilder: (c, s) => _fade(s, ModeDetailScreen(modeId: s.pathParameters['id']!)),
+                ),
+              ],
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/insights', pageBuilder: (c, s) => _fade(s, const InsightsScreen())),
+          ]),
+        ],
+      ),
+    ],
+  );
+});
+
+CustomTransitionPage<void> _fade(GoRouterState s, Widget child) => CustomTransitionPage<void>(
+      key: s.pageKey,
+      child: child,
+      transitionDuration: const Duration(milliseconds: 550),
+      reverseTransitionDuration: const Duration(milliseconds: 400),
+      transitionsBuilder: (context, a, sa, child) => FadeTransition(
+        opacity: CurvedAnimation(parent: a, curve: Curves.easeOut),
+        child: child,
+      ),
+    );
+
+CustomTransitionPage<void> _slideUp(GoRouterState s, Widget child) => CustomTransitionPage<void>(
+      key: s.pageKey,
+      child: child,
+      transitionDuration: const Duration(milliseconds: 520),
+      reverseTransitionDuration: const Duration(milliseconds: 380),
+      transitionsBuilder: (context, a, sa, child) {
+        final curved = CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween(begin: const Offset(0, 0.06), end: Offset.zero).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
