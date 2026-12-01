@@ -1,0 +1,689 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/api/providers.dart';
+import '../../core/models/sensor_packet.dart';
+import '../../core/models/sleep_night.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/common.dart';
+import '../../core/widgets/glass_card.dart';
+import '../../core/widgets/motion.dart';
+import '../../core/widgets/sensor_chart.dart';
+import 'widgets/sensor_widgets.dart';
+
+/// Member 2 · Live charts for every hardware sensor in the mattress.
+class LiveSensorsScreen extends ConsumerWidget {
+  const LiveSensorsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(selectedSensorProvider);
+    final window = ref.watch(liveWindowProvider).valueOrNull ?? const <SensorPacket>[];
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Live sensors', style: AppText.display(24, weight: FontWeight.w700)),
+                        Row(children: [
+                          const PulsingDot(color: AppColors.mint, size: 6),
+                          Text(
+                            window.isEmpty ? 'Connecting…' : 'Streaming · ${window.last.rssi} dBm',
+                            style: AppText.body(12, color: AppColors.mint, weight: FontWeight.w600),
+                          ),
+                        ]),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            _SensorSelector(selected: selected, onSelect: (i) => ref.read(selectedSensorProvider.notifier).state = i),
+            const SizedBox(height: 6),
+            Expanded(
+              child: window.isEmpty
+                  ? const Center(child: CircularProgressIndicator(color: AppColors.lavender))
+                  : AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 450),
+                      switchInCurve: Curves.easeOutCubic,
+                      transitionBuilder: (child, a) => FadeTransition(
+                        opacity: a,
+                        child: SlideTransition(
+                          position: Tween(begin: const Offset(0.06, 0), end: Offset.zero).animate(a),
+                          child: child,
+                        ),
+                      ),
+                      child: SingleChildScrollView(
+                        key: ValueKey(selected),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 130),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            FadeSlideIn(child: _SensorHeader(info: kSensors[selected])),
+                            const SizedBox(height: 14),
+                            switch (selected) {
+                              0 => _AdxlPanel(window: window),
+                              1 => _FsrPanel(window: window),
+                              2 => _MicPanel(window: window),
+                              3 => _ShtPanel(window: window),
+                              _ => _SgpPanel(window: window),
+                            },
+                          ],
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SensorSelector extends StatelessWidget {
+  const _SensorSelector({required this.selected, required this.onSelect});
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 46,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        itemCount: kSensors.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final s = kSensors[i];
+          final on = i == selected;
+          return Pressable(
+            onTap: () => onSelect(i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(23),
+                color: on ? s.color : Colors.white.withValues(alpha: 0.1),
+                boxShadow: on ? [BoxShadow(color: s.color.withValues(alpha: 0.55), blurRadius: 16, spreadRadius: -2)] : null,
+              ),
+              child: Row(
+                children: [
+                  Icon(s.icon, size: 18, color: on ? AppColors.bgDeep : s.color),
+                  const SizedBox(width: 6),
+                  Text(
+                    s.name,
+                    style: AppText.body(13, weight: FontWeight.w600, color: on ? AppColors.bgDeep : Colors.white),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SensorHeader extends StatelessWidget {
+  const _SensorHeader({required this.info});
+  final SensorInfo info;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      glow: info.color,
+      child: Row(
+        children: [
+          RippleRings(
+            size: 74,
+            color: info.color,
+            count: 2,
+            child: Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: info.color,
+                boxShadow: [BoxShadow(color: info.color.withValues(alpha: 0.6), blurRadius: 16)],
+              ),
+              child: Icon(info.icon, color: AppColors.bgDeep, size: 24),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(info.name, style: AppText.display(20)),
+                Text(info.role, style: AppText.body(12.5)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    ChipTag(info.bus, color: Colors.white),
+                    ChipTag(info.rate, color: Colors.white),
+                    const ChipTag('Streaming', color: AppColors.mint, icon: Icons.circle),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A titled chart card with the current value on the right.
+class _ChartCard extends StatelessWidget {
+  const _ChartCard({required this.title, required this.subtitle, required this.child, this.trailing, this.legend});
+  final String title, subtitle;
+  final Widget child;
+  final Widget? trailing;
+  final List<Widget>? legend;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: GlassCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: AppText.display(15.5)),
+                      Text(subtitle, style: AppText.body(11.5, color: AppColors.textLow)),
+                    ],
+                  ),
+                ),
+                if (trailing != null) trailing!,
+              ],
+            ),
+            if (legend != null) ...[
+              const SizedBox(height: 10),
+              Wrap(spacing: 14, children: legend!),
+            ],
+            const SizedBox(height: 14),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _ago(int i, int n) {
+  final s = n - 1 - i;
+  return s == 0 ? 'now' : '-${s}s';
+}
+
+String Function(int) _nightLabel(SleepNight night) => (i) => hhmm(night.bedtime.add(Duration(minutes: i * 10)));
+
+// ───────────────────────── ADXL355 ─────────────────────────
+
+class _AdxlPanel extends ConsumerWidget {
+  const _AdxlPanel({required this.window});
+  final List<SensorPacket> window;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final accel = ref.watch(accelProvider).valueOrNull ?? const <Accel>[];
+    final r = window.last;
+    final n = window.length;
+    return Column(
+      children: [
+        FadeSlideIn(
+          delay: stagger(1),
+          child: _ChartCard(
+            title: 'Raw acceleration',
+            subtitle: '3 axes · 50 Hz · gravity removed · last 4 s',
+            legend: const [LegendDot('X', AppColors.sky), LegendDot('Y', AppColors.mint), LegendDot('Z', AppColors.coral)],
+            trailing: accel.isEmpty
+                ? null
+                : Text(
+                    'z ${accel.last.z.toStringAsFixed(1)} mg',
+                    style: AppText.body(12, color: AppColors.coral, weight: FontWeight.w600),
+                  ),
+            child: SensorLineChart(
+              height: 170,
+              unit: 'mg',
+              curved: false,
+              series: [
+                ChartSeries('X', accel.map((a) => a.x).toList(), AppColors.sky, fill: false),
+                ChartSeries('Y', accel.map((a) => a.y).toList(), AppColors.mint, fill: false),
+                ChartSeries('Z', accel.map((a) => a.z).toList(), AppColors.coral, fill: false),
+              ],
+            ),
+          ),
+        ),
+        FadeSlideIn(
+          delay: stagger(2),
+          child: _ChartCard(
+            title: 'Heart rate',
+            subtitle: 'From ballistocardiography (BCG) · last 60 s',
+            trailing: BigReading(value: r.heartRate, unit: 'bpm', size: 26, color: AppColors.coral),
+            child: SensorLineChart(
+              unit: 'bpm',
+              band: const (56.0, 70.0),
+              xLabel: (i) => _ago(i, n),
+              series: [ChartSeries('HR', window.map((e) => e.heartRate).toList(), AppColors.coral)],
+            ),
+          ),
+        ),
+        FadeSlideIn(
+          delay: stagger(3),
+          child: _ChartCard(
+            title: 'Breathing rate',
+            subtitle: 'From low-frequency chest motion · last 60 s',
+            trailing: BigReading(value: r.respiration, unit: '/min', decimals: 1, size: 26, color: AppColors.sky),
+            child: SensorLineChart(
+              unit: '/min',
+              band: const (12.0, 18.0),
+              xLabel: (i) => _ago(i, n),
+              series: [ChartSeries('RR', window.map((e) => e.respiration).toList(), AppColors.sky)],
+            ),
+          ),
+        ),
+        FadeSlideIn(
+          delay: stagger(4),
+          child: _ChartCard(
+            title: 'Body movement',
+            subtitle: 'Acceleration RMS per second · ${r.restLabel}',
+            trailing: BigReading(value: r.accelRms, unit: 'mg', decimals: 1, size: 26, color: AppColors.lilac),
+            child: SensorLineChart(
+              unit: 'mg',
+              minY: 0,
+              threshold: 10,
+              thresholdLabel: 'restless',
+              xLabel: (i) => _ago(i, n),
+              series: [ChartSeries('RMS', window.map((e) => e.accelRms).toList(), AppColors.lilac)],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ───────────────────────── FSR ─────────────────────────
+
+class _FsrPanel extends StatelessWidget {
+  const _FsrPanel({required this.window});
+  final List<SensorPacket> window;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = window.last;
+    final n = window.length;
+    return Column(
+      children: [
+        FadeSlideIn(
+          delay: stagger(1),
+          child: _ChartCard(
+            title: 'Load per zone',
+            subtitle: '${kFsrZones.length} force-sensitive resistors · estimated kg',
+            trailing: ChipTag(r.occupied ? 'In bed' : 'Empty', color: r.occupied ? AppColors.mint : AppColors.coral),
+            child: SensorBarChart(
+              values: r.fsrKg,
+              labels: [for (final z in kFsrZones) z.replaceFirst(' ', '\n')],
+              color: AppColors.fsr,
+              maxY: 25,
+              unit: 'kg',
+            ),
+          ),
+        ),
+        FadeSlideIn(
+          delay: stagger(2),
+          child: _ChartCard(
+            title: 'Total load',
+            subtitle: 'Sum of all zones · last 60 s',
+            trailing: BigReading(value: r.totalLoad, unit: 'kg', decimals: 1, size: 26, color: AppColors.fsr),
+            child: SensorLineChart(
+              unit: 'kg',
+              minY: 0,
+              threshold: 5,
+              thresholdLabel: 'occupied',
+              xLabel: (i) => _ago(i, n),
+              series: [ChartSeries('Load', window.map((e) => e.totalLoad).toList(), AppColors.fsr)],
+            ),
+          ),
+        ),
+        FadeSlideIn(
+          delay: stagger(3),
+          child: _ChartCard(
+            title: 'Left / right balance',
+            subtitle: 'Where your weight rests on the mattress',
+            child: BalanceBar(balance: r.balance),
+          ),
+        ),
+        FadeSlideIn(
+          delay: stagger(4),
+          child: GlassCard(
+            child: Row(
+              children: [
+                const IconBubble(Icons.directions_walk_rounded, color: AppColors.fsr, size: 44),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Bed exits tonight', style: AppText.body(12.5)),
+                      Text('${r.bedExits}', style: AppText.display(22)),
+                    ],
+                  ),
+                ),
+                Text('Detected when load < 5 kg', style: AppText.body(11, color: AppColors.textLow)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ───────────────────────── INMP441 ─────────────────────────
+
+class _MicPanel extends ConsumerWidget {
+  const _MicPanel({required this.window});
+  final List<SensorPacket> window;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = window.last;
+    final n = window.length;
+    final night = ref.watch(historyProvider).first;
+    return Column(
+      children: [
+        FadeSlideIn(
+          delay: stagger(1),
+          child: GlassCard(
+            padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
+            child: Row(
+              children: [
+                _Counter(lead: Equalizer(active: r.snoringNow, color: AppColors.mic), value: r.snoreCount, label: r.snoringNow ? 'Snoring now' : 'Snores'),
+                Container(width: 1, height: 60, color: Colors.white12),
+                _Counter(lead: const Icon(Icons.sick_rounded, color: AppColors.mic, size: 30), value: r.coughCount, label: 'Coughs'),
+                Container(width: 1, height: 60, color: Colors.white12),
+                _Counter(lead: const Icon(Icons.graphic_eq_rounded, color: AppColors.mic, size: 30), value: r.soundDb.round(), label: 'dB now'),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        FadeSlideIn(
+          delay: stagger(2),
+          child: _ChartCard(
+            title: 'Sound level',
+            subtitle: 'A-weighted estimate · last 60 s',
+            trailing: BigReading(value: r.soundDb, unit: 'dB', size: 26, color: AppColors.mic),
+            child: SensorLineChart(
+              unit: 'dB',
+              minY: 25,
+              maxY: 75,
+              threshold: 45,
+              thresholdLabel: 'snore level',
+              xLabel: (i) => _ago(i, n),
+              series: [ChartSeries('dB', window.map((e) => e.soundDb).toList(), AppColors.mic)],
+            ),
+          ),
+        ),
+        FadeSlideIn(
+          delay: stagger(3),
+          child: _ChartCard(
+            title: 'Last night',
+            subtitle: 'Average sound every 10 minutes',
+            child: SensorLineChart(
+              unit: 'dB',
+              animate: true,
+              threshold: 45,
+              xLabel: _nightLabel(night),
+              series: [ChartSeries('dB', night.soundDb, AppColors.mic)],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Counter extends StatelessWidget {
+  const _Counter({required this.lead, required this.value, required this.label});
+  final Widget lead;
+  final int value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          SizedBox(height: 36, child: Center(child: lead)),
+          const SizedBox(height: 6),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            transitionBuilder: (c, a) => SlideTransition(
+              position: Tween(begin: const Offset(0, 0.5), end: Offset.zero).animate(a),
+              child: FadeTransition(opacity: a, child: c),
+            ),
+            child: Text('$value', key: ValueKey(value), style: AppText.display(22)),
+          ),
+          Text(label, style: AppText.body(11)),
+        ],
+      ),
+    );
+  }
+}
+
+// ───────────────────────── SHT31 ─────────────────────────
+
+class _ShtPanel extends ConsumerWidget {
+  const _ShtPanel({required this.window});
+  final List<SensorPacket> window;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = window.last;
+    final n = window.length;
+    final night = ref.watch(historyProvider).first;
+    return Column(
+      children: [
+        FadeSlideIn(
+          delay: stagger(1),
+          child: GlassCard(
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    ArcGauge(
+                      value: r.temperature,
+                      min: 15,
+                      max: 30,
+                      label: 'Temperature',
+                      unit: '°C',
+                      colors: const [AppColors.sky, AppColors.mint, AppColors.amber, AppColors.coral],
+                    ),
+                    WaterFill(percent: r.humidity, size: 112),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  r.temperature > 23
+                      ? 'A little warm. Your best nights were at 20–22°C.'
+                      : 'Comfortable temperature for sleep.',
+                  textAlign: TextAlign.center,
+                  style: AppText.body(12.5),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        FadeSlideIn(
+          delay: stagger(2),
+          child: _ChartCard(
+            title: 'Temperature',
+            subtitle: 'Last 60 s',
+            trailing: BigReading(value: r.temperature, unit: '°C', decimals: 1, size: 24, color: AppColors.sht),
+            child: SensorLineChart(
+              unit: '°C',
+              xLabel: (i) => _ago(i, n),
+              series: [ChartSeries('Temp', window.map((e) => e.temperature).toList(), AppColors.sht)],
+            ),
+          ),
+        ),
+        FadeSlideIn(
+          delay: stagger(3),
+          child: _ChartCard(
+            title: 'Humidity',
+            subtitle: 'Last 60 s · comfortable 40–60 %RH',
+            trailing: BigReading(value: r.humidity, unit: '%', decimals: 1, size: 24, color: AppColors.teal),
+            child: SensorLineChart(
+              unit: '%',
+              band: const (40.0, 60.0),
+              xLabel: (i) => _ago(i, n),
+              series: [ChartSeries('RH', window.map((e) => e.humidity).toList(), AppColors.teal)],
+            ),
+          ),
+        ),
+        FadeSlideIn(
+          delay: stagger(4),
+          child: _ChartCard(
+            title: 'Last night',
+            subtitle: 'Every 10 minutes in bed',
+            legend: const [LegendDot('Temperature °C', AppColors.sht), LegendDot('Humidity ÷ 2', AppColors.teal)],
+            child: SensorLineChart(
+              animate: true,
+              xLabel: _nightLabel(night),
+              series: [
+                ChartSeries('°C', night.temperature, AppColors.sht, fill: false),
+                ChartSeries('%RH/2', night.humidity.map((h) => h / 2).toList(), AppColors.teal, fill: false),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ───────────────────────── SGP30 ─────────────────────────
+
+class _SgpPanel extends ConsumerWidget {
+  const _SgpPanel({required this.window});
+  final List<SensorPacket> window;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = window.last;
+    final n = window.length;
+    final night = ref.watch(historyProvider).first;
+    final color = r.tvoc < 220 ? AppColors.mint : (r.tvoc < 660 ? AppColors.amber : AppColors.coral);
+    return Column(
+      children: [
+        FadeSlideIn(
+          delay: stagger(1),
+          child: GlassCard(
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    ArcGauge(
+                      value: r.tvoc.toDouble(),
+                      min: 0,
+                      max: 1000,
+                      label: 'TVOC',
+                      unit: '',
+                      decimals: 0,
+                      colors: const [AppColors.mint, AppColors.amber, AppColors.coral],
+                    ),
+                    ArcGauge(
+                      value: r.eco2.toDouble(),
+                      min: 400,
+                      max: 2000,
+                      label: 'eCO₂ ppm',
+                      unit: '',
+                      decimals: 0,
+                      colors: const [AppColors.sky, AppColors.amber, AppColors.coral],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ChipTag('Air quality: ${r.airLabel}', color: color, icon: Icons.eco_rounded),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        FadeSlideIn(
+          delay: stagger(2),
+          child: _ChartCard(
+            title: 'TVOC',
+            subtitle: 'Total volatile organic compounds · ppb',
+            trailing: BigReading(value: r.tvoc.toDouble(), unit: 'ppb', size: 24, color: AppColors.sgp),
+            child: SensorLineChart(
+              unit: 'ppb',
+              threshold: 220,
+              thresholdLabel: 'good < 220',
+              xLabel: (i) => _ago(i, n),
+              series: [ChartSeries('TVOC', window.map((e) => e.tvoc.toDouble()).toList(), AppColors.sgp)],
+            ),
+          ),
+        ),
+        FadeSlideIn(
+          delay: stagger(3),
+          child: _ChartCard(
+            title: 'eCO₂',
+            subtitle: 'Equivalent CO₂ · ppm',
+            trailing: BigReading(value: r.eco2.toDouble(), unit: 'ppm', size: 24, color: AppColors.sky),
+            child: SensorLineChart(
+              unit: 'ppm',
+              threshold: 1000,
+              thresholdLabel: 'ventilate > 1000',
+              xLabel: (i) => _ago(i, n),
+              series: [ChartSeries('eCO2', window.map((e) => e.eco2.toDouble()).toList(), AppColors.sky)],
+            ),
+          ),
+        ),
+        FadeSlideIn(
+          delay: stagger(4),
+          child: _ChartCard(
+            title: 'Last night',
+            subtitle: 'Air builds up in a closed room overnight',
+            legend: const [LegendDot('TVOC ppb', AppColors.sgp), LegendDot('eCO₂ ÷ 4', AppColors.sky)],
+            child: SensorLineChart(
+              animate: true,
+              xLabel: _nightLabel(night),
+              series: [
+                ChartSeries('TVOC', night.tvoc, AppColors.sgp, fill: false),
+                ChartSeries('eCO2/4', night.eco2.map((v) => v / 4).toList(), AppColors.sky, fill: false),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
