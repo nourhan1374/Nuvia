@@ -11,7 +11,7 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/sensor_chart.dart';
-import '../sleep_analytics/widgets/night_charts.dart';
+import '../../core/widgets/night_charts.dart';
 import 'widgets/ai_orb.dart';
 import 'widgets/journal_sheet.dart';
 

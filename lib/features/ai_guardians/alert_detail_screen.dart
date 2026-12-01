@@ -11,7 +11,7 @@ import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/starfield_background.dart';
 import '../../core/widgets/sensor_chart.dart';
-import '../sleep_analytics/widgets/night_charts.dart';
+import '../../core/widgets/night_charts.dart';
 import 'insights_screen.dart';
 
 class AlertDetailScreen extends ConsumerWidget {

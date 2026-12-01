@@ -12,7 +12,6 @@ import '../../features/live_monitoring/live_sensors_screen.dart';
 import '../../features/personalization/hub/mode_hub_screen.dart';
 import '../../features/personalization/mode_detail_screen.dart';
 import '../../features/personalization/modes_screen.dart';
-import '../../features/sleep_analytics/history_screen.dart';
 import '../../features/user_management/device_setup_screen.dart';
 import '../../features/user_management/forgot_password_screen.dart';
 import '../../features/user_management/login_screen.dart';
@@ -69,9 +68,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: '/live', pageBuilder: (c, s) => _fade(s, const LiveSensorsScreen())),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/history', pageBuilder: (c, s) => _fade(s, const HistoryScreen())),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(

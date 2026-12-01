@@ -39,7 +39,6 @@ class NuviaNavBar extends StatelessWidget {
   static const _items = [
     (Icons.bedtime_rounded, 'Home'),
     (Icons.sensors_rounded, 'Live'),
-    (Icons.insights_rounded, 'History'),
     (Icons.tune_rounded, 'Modes'),
     (Icons.auto_awesome_rounded, 'AI'),
   ];

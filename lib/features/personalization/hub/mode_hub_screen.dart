@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/api/providers.dart';
 import '../../../core/models/sleep_mode.dart';
-import '../../../core/models/sleep_night.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
@@ -13,8 +12,12 @@ import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/starfield_background.dart';
 import '../../doctor/doctor_dashboard_screen.dart';
 import '../../doctor/doctor_widgets.dart';
+import '../state/personalization_models.dart';
+import '../state/personalization_providers.dart';
 import 'mode_content.dart';
 import 'mode_motif.dart';
+import 'mode_stats.dart';
+import 'widgets/hub_cards.dart';
 
 /// The personal "space" of a mode: its own colours, motion, stats and content.
 class ModeHubScreen extends ConsumerStatefulWidget {
@@ -35,57 +38,6 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
       (i.ages.isEmpty || i.ages.contains(_age)) &&
       (_challenge == null || i.challenges.isEmpty || i.challenges.contains(_challenge));
 
-  List<(IconData, String, String, Color)> _stats(String id, SleepNight n) {
-    final awakeCount = n.stages.where((s) => s.stage == SleepStage.awake).length;
-    return switch (id) {
-      'student' => [
-          (Icons.insights_rounded, 'Score', '${n.score}', AppColors.sky),
-          (Icons.bedtime_rounded, 'Slept', n.durationLabel, AppColors.lavender),
-          (Icons.lightbulb_rounded, 'Focus tomorrow', n.score >= 75 ? 'High' : n.score >= 60 ? 'Medium' : 'Low', AppColors.amber),
-        ],
-      'athlete' => [
-          (Icons.bolt_rounded, 'Recovery', '${n.score}%', AppColors.amber),
-          (Icons.favorite_rounded, 'Resting HR', '${n.hrMin.round()} bpm', AppColors.coral),
-          (Icons.nights_stay_rounded, 'Deep sleep', '${n.stageMinutes(SleepStage.deep).round()} min', AppColors.violet),
-        ],
-      'shift' => [
-          (Icons.bedtime_rounded, 'Slept', n.durationLabel, AppColors.lavender),
-          (Icons.speed_rounded, 'Efficiency', '${(n.efficiency * 100).round()}%', AppColors.mint),
-          (Icons.visibility_rounded, 'Awake', '${n.awakeMin} min', AppColors.amber),
-        ],
-      'travel' => [
-          (Icons.insights_rounded, 'Score', '${n.score}', AppColors.sky),
-          (Icons.bedtime_rounded, 'Slept', n.durationLabel, AppColors.lavender),
-          (Icons.thermostat_rounded, 'Room', '${n.tempAvg.toStringAsFixed(1)}°C', AppColors.teal),
-        ],
-      'couple' => [
-          (Icons.insights_rounded, 'Your side', '${n.score}', AppColors.pink),
-          (Icons.swap_vert_rounded, 'Restless', '${n.restlessMoments}', AppColors.amber),
-          (Icons.graphic_eq_rounded, 'Snoring', '${n.snoreEvents}', AppColors.lilac),
-        ],
-      'elderly' => [
-          (Icons.directions_walk_rounded, 'Bed exits', '${n.bedExits}', AppColors.amber),
-          (Icons.bedtime_rounded, 'Slept', n.durationLabel, AppColors.mint),
-          (Icons.favorite_rounded, 'Heart', '${n.hrAvg.round()} bpm', AppColors.coral),
-        ],
-      'baby' => [
-          (Icons.bedtime_rounded, 'Your night', n.durationLabel, AppColors.lavender),
-          (Icons.alarm_rounded, 'Wake-ups', '$awakeCount', AppColors.amber),
-          (Icons.insights_rounded, 'Your score', '${n.score}', AppColors.pink),
-        ],
-      'caretaker' => [
-          (Icons.groups_rounded, 'People', '2', AppColors.sky),
-          (Icons.check_circle_rounded, 'Calm', '2/2', AppColors.mint),
-          (Icons.directions_walk_rounded, 'Bed exits', '${n.bedExits}', AppColors.amber),
-        ],
-      _ => [
-          (Icons.insights_rounded, 'Score', '${n.score}', AppColors.sky),
-          (Icons.bedtime_rounded, 'Slept', n.durationLabel, AppColors.lavender),
-          (Icons.speed_rounded, 'Efficiency', '${(n.efficiency * 100).round()}%', AppColors.mint),
-        ],
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     if (widget.modeId == 'doctor') return const DoctorDashboardScreen();
@@ -93,8 +45,16 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
     final modes = ref.watch(modesProvider);
     final mode = modes.firstWhere((m) => m.id == widget.modeId, orElse: () => modes.first);
     final content = ModeContent.of(mode.id);
-    final night = ref.watch(historyProvider).first;
-    final stats = _stats(mode.id, night);
+    final history = ref.watch(historyProvider);
+    final contacts = ref.watch(careContactsProvider)[mode.id] ?? const <CareContact>[];
+    final stats = history.isEmpty
+        ? const <HubStat>[]
+        : hubStatsFor(
+            mode.id,
+            history.first,
+            linkedPeople: contacts.length,
+            consentedPeople: contacts.where((c) => c.consented).length,
+          );
     final isBaby = mode.id == 'baby';
     final bottom = MediaQuery.paddingOf(context).bottom;
 
@@ -123,23 +83,24 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FadeSlideIn(
-                    delay: stagger(0),
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < stats.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 10),
-                          Expanded(child: _StatTile(stats[i].$1, stats[i].$2, stats[i].$3, stats[i].$4)),
+                  if (stats.isNotEmpty)
+                    FadeSlideIn(
+                      delay: stagger(0),
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < stats.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 10),
+                            Expanded(child: HubStatTile(stats[i].icon, stats[i].label, stats[i].value, stats[i].color)),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
                   if (isBaby) ...[
                     const SectionHeader('Tell us about tonight'),
                     FadeSlideIn(delay: stagger(1), child: _parentControls(mode)),
                     if (pick != null) ...[
                       const SizedBox(height: 14),
-                      FadeSlideIn(delay: stagger(2), child: _PickCard(item: pick, mode: mode)),
+                      FadeSlideIn(delay: stagger(2), child: HubPickCard(item: pick, mode: mode)),
                     ],
                   ],
                   for (var s = 0; s < content.sections.length; s++)
@@ -164,8 +125,9 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
       ),
     );
 
-    // Elderly mode: larger text everywhere in its space.
-    if (mode.id == 'elderly') {
+    // Elderly mode: larger text everywhere in its space (its "Large text" setting).
+    final prefs = ref.watch(modePreferencesProvider)[mode.id] ?? ModePreferences.defaultsFor(mode);
+    if (mode.id == 'elderly' && (prefs.settings['Large text'] ?? true)) {
       body = MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.15)),
         child: body,
@@ -324,7 +286,7 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
               clipBehavior: Clip.none,
               itemCount: items.length,
               separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (context, i) => _CarouselCard(item: items[i], mode: mode),
+              itemBuilder: (context, i) => HubCarouselCard(item: items[i], mode: mode),
             ),
           ),
         )
@@ -336,295 +298,9 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
             offset: const Offset(0.06, 0),
             child: Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: _ListTile(item: items[i], mode: mode),
+              child: HubListTile(item: items[i], mode: mode),
             ),
           ),
     ];
   }
-}
-
-// ───────────────────────── Cards ─────────────────────────
-
-class _StatTile extends StatelessWidget {
-  const _StatTile(this.icon, this.label, this.value, this.color);
-  final IconData icon;
-  final String label, value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return GlassCard(
-      padding: const EdgeInsets.all(14),
-      radius: 20,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(height: 10),
-          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.display(19)),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body(11.5)),
-        ],
-      ),
-    );
-  }
-}
-
-class _CarouselCard extends StatelessWidget {
-  const _CarouselCard({required this.item, required this.mode});
-  final HubItem item;
-  final SleepMode mode;
-
-  @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      onTap: () => showHubItemSheet(context, item, mode),
-      child: Container(
-        width: 188,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: LinearGradient(
-            colors: [mode.colors.first.withValues(alpha: 0.32), mode.colors.last.withValues(alpha: 0.1)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          border: Border.all(color: mode.colors.first.withValues(alpha: 0.3)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(shape: BoxShape.circle, gradient: mode.gradient),
-              child: Icon(item.icon, color: Colors.white, size: 24),
-            ),
-            const Spacer(),
-            Text(item.tag.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.label.copyWith(color: Colors.white70)),
-            const SizedBox(height: 4),
-            Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.display(15.5, height: 1.25)),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                const Icon(Icons.schedule_rounded, size: 13, color: Colors.white60),
-                const SizedBox(width: 4),
-                Text(item.meta, style: AppText.body(11.5, color: Colors.white70)),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ListTile extends StatelessWidget {
-  const _ListTile({required this.item, required this.mode});
-  final HubItem item;
-  final SleepMode mode;
-
-  @override
-  Widget build(BuildContext context) {
-    return GlassCard(
-      padding: const EdgeInsets.all(14),
-      radius: 20,
-      onTap: () => showHubItemSheet(context, item, mode),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(shape: BoxShape.circle, gradient: mode.gradient),
-            child: Icon(item.icon, color: Colors.white, size: 23),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item.title, style: AppText.body(14.5, color: AppColors.textHi, weight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(item.subtitle, style: AppText.body(12)),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    ChipTag(item.tag, color: mode.colors.first),
-                    const SizedBox(width: 8),
-                    Text(item.meta, style: AppText.body(11.5, color: AppColors.textLow)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.textLow),
-        ],
-      ),
-    );
-  }
-}
-
-class _PickCard extends StatelessWidget {
-  const _PickCard({required this.item, required this.mode});
-  final HubItem item;
-  final SleepMode mode;
-
-  @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      onTap: () => showHubItemSheet(context, item, mode),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          gradient: LinearGradient(
-            colors: [mode.colors.first.withValues(alpha: 0.5), mode.colors.last.withValues(alpha: 0.25)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-        ),
-        child: Row(
-          children: [
-            Floating(
-              amplitude: 3,
-              period: const Duration(seconds: 5),
-              child: Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.2)),
-                child: Icon(item.icon, color: Colors.white, size: 28),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text("TONIGHT'S PICK", style: AppText.label.copyWith(color: Colors.white70)),
-                  const SizedBox(height: 3),
-                  Text(item.title, style: AppText.display(17, height: 1.25)),
-                  const SizedBox(height: 3),
-                  Text('${item.subtitle} · ${item.meta}', style: AppText.body(12, color: Colors.white70)),
-                ],
-              ),
-            ),
-            const Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 34),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ───────────────────────── Detail sheet ─────────────────────────
-
-/// Story reader / game guide / how-to, in the mode's own colours.
-Future<void> showHubItemSheet(BuildContext context, HubItem item, SleepMode mode) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) {
-      final maxH = MediaQuery.sizeOf(sheetContext).height * 0.86;
-      return Container(
-        constraints: BoxConstraints(maxHeight: maxH),
-        margin: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(30),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 10),
-              Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4))),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(shape: BoxShape.circle, gradient: mode.gradient),
-                            child: Icon(item.icon, color: Colors.white, size: 26),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              children: [
-                                ChipTag(item.tag, color: mode.colors.first),
-                                if (item.meta.isNotEmpty) ChipTag(item.meta, color: AppColors.lavender, icon: Icons.schedule_rounded),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(item.title, style: AppText.display(23, height: 1.25)),
-                      const SizedBox(height: 4),
-                      Text(item.subtitle, style: AppText.body(13.5)),
-                      if (item.intro.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        Text(item.intro, style: AppText.body(14, color: AppColors.textHi, height: 1.5)),
-                      ],
-                      if (item.isStory) ...[
-                        const SizedBox(height: 18),
-                        for (final p in item.paragraphs)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 14),
-                            child: Text(p, style: AppText.body(16, color: AppColors.textHi, height: 1.7)),
-                          ),
-                      ],
-                      if (item.steps.isNotEmpty) ...[
-                        const SizedBox(height: 18),
-                        for (var i = 0; i < item.steps.length; i++)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 26,
-                                  height: 26,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(shape: BoxShape.circle, gradient: mode.gradient),
-                                  child: Text('${i + 1}', style: AppText.display(12.5)),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(child: Text(item.steps[i], style: AppText.body(14.5, color: AppColors.textHi, height: 1.45))),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 8, 22, 18),
-                child: GradientButton(
-                  label: item.cta,
-                  icon: Icons.check_rounded,
-                  gradient: mode.gradient,
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    showNuviaSnack(context, item.isStory ? 'Sweet dreams!' : 'Nice one, well done!');
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
 }
