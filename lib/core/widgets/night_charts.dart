@@ -1,10 +1,10 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/models/sleep_night.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/common.dart';
+import '../models/sleep_night.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import 'common.dart';
 
 /// Line chart that grows up from the baseline on first build.
 class GrowingLineChart extends StatefulWidget {
