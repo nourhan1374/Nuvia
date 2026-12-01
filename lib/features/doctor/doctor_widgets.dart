@@ -10,8 +10,10 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/glass_card.dart';
-import '../../core/widgets/score_ring.dart';
+import '../../core/widgets/motion.dart';
+import 'doctor_chat.dart';
 import 'doctor_data.dart';
+import 'doctor_state.dart';
 
 /// Opens a patient's history (or explains why it is locked).
 void openPatient(BuildContext context, DoctorPatient p) {
@@ -20,6 +22,36 @@ void openPatient(BuildContext context, DoctorPatient p) {
     return;
   }
   context.push('/doctor/patient/${p.id}');
+}
+
+/// Date + time picker for a visit. Returns null when cancelled.
+Future<DateTime?> pickVisitTime(BuildContext context, DateTime? current, String patientName) async {
+  final first = dayAgo(0);
+  var initial = current == null ? dayAgo(-7) : DateTime(current.year, current.month, current.day);
+  if (initial.isBefore(first)) initial = first;
+  final date = await showDatePicker(
+    context: context,
+    initialDate: initial,
+    firstDate: first,
+    lastDate: dayAgo(-365),
+    helpText: 'Visit for $patientName',
+  );
+  if (date == null || !context.mounted) return null;
+  final time = await showTimePicker(
+    context: context,
+    initialTime: current == null ? const TimeOfDay(hour: 10, minute: 0) : TimeOfDay.fromDateTime(current),
+  );
+  if (time == null) return null;
+  return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+}
+
+/// Date + time picker for a follow-up visit; stores the booking.
+Future<void> bookFollowUp(BuildContext context, WidgetRef ref, DoctorPatient p) async {
+  final current = ref.read(visitOverridesProvider)[p.id] ?? p.nextVisit;
+  final when = await pickVisitTime(context, current, p.name);
+  if (when == null || !context.mounted) return;
+  ref.read(visitOverridesProvider.notifier).update((m) => {...m, p.id: when});
+  showNuviaSnack(context, 'Follow-up booked · ${visitLabel(when)}', icon: Icons.event_available_rounded);
 }
 
 SleepMode _modeOf(WidgetRef ref, String id) {
@@ -314,7 +346,8 @@ class _BarsPainter extends CustomPainter {
 
     final n = nights.length;
     final slot = w / n;
-    final bw = slot * 0.56;
+    final bw = math.min(22.0, slot * 0.56);
+    final labelStep = math.max(1, (n / 7).ceil());
     for (var i = 0; i < n; i++) {
       final local = Curves.easeOutCubic.transform((t * 1.5 - i * 0.04).clamp(0.0, 1.0));
       final night = nights[i];
@@ -339,7 +372,7 @@ class _BarsPainter extends CustomPainter {
             colors: [c.withValues(alpha: 0.95), c.withValues(alpha: 0.4)],
           ).createShader(rect.outerRect),
       );
-      _text(canvas, '${night.date.day}', Offset(cx, size.height - 14), center: true);
+      if (i % labelStep == 0) _text(canvas, '${night.date.day}', Offset(cx, size.height - 14), center: true);
     }
   }
 
@@ -347,126 +380,508 @@ class _BarsPainter extends CustomPainter {
   bool shouldRepaint(_BarsPainter o) => o.t != t || o.nights != nights;
 }
 
-// ───────────────────────── Patient tiles ─────────────────────────
 
-/// Rich card used on the dashboard: name, age, mode, score and 14-night trend.
-class PatientCard extends StatelessWidget {
-  const PatientCard({super.key, required this.patient});
-  final DoctorPatient patient;
+// ───────────────────────── Navigation & labels ─────────────────────────
+
+/// Horizontally scrolling tab pills with optional icons and count badges.
+class DoctorTabs extends StatelessWidget {
+  const DoctorTabs({
+    super.key,
+    required this.labels,
+    required this.index,
+    required this.onChanged,
+    this.icons = const [],
+    this.counts = const [],
+    this.padding = const EdgeInsets.symmetric(horizontal: 20),
+  });
+
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onChanged;
+  final List<IconData> icons;
+  final List<int> counts;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
-    final p = patient;
-    final last = p.lastNight;
+    return SizedBox(
+      height: 42,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: padding,
+        itemCount: labels.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final on = i == index;
+          final count = i < counts.length ? counts[i] : 0;
+          return Pressable(
+            onTap: () => onChanged(i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                gradient: on ? AppColors.aurora : null,
+                color: on ? null : Colors.white.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(21),
+                border: Border.all(color: Colors.white.withValues(alpha: on ? 0.0 : 0.08)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (i < icons.length) ...[
+                    Icon(icons[i], size: 16, color: on ? Colors.white : AppColors.textLow),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(
+                    labels[i],
+                    style: AppText.body(13, weight: FontWeight.w700, color: on ? Colors.white : AppColors.textMid),
+                  ),
+                  if (count > 0) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: on ? Colors.white.withValues(alpha: 0.25) : AppColors.coral,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text('$count', style: AppText.body(10.5, weight: FontWeight.w800, color: Colors.white)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Small filter chip used for list filters.
+class FilterPill extends StatelessWidget {
+  const FilterPill({super.key, required this.label, required this.selected, required this.onTap, this.color});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? AppColors.lavender;
+    return Pressable(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? c.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: selected ? c.withValues(alpha: 0.6) : Colors.white.withValues(alpha: 0.08)),
+        ),
+        child: Text(
+          label,
+          style: AppText.body(12, weight: FontWeight.w700, color: selected ? AppColors.textHi : AppColors.textMid),
+        ),
+      ),
+    );
+  }
+}
+
+/// Coloured dot + label, optionally with a value ("Deep 21%").
+class DoctorLegend extends StatelessWidget {
+  const DoctorLegend(this.color, this.label, {super.key, this.value});
+  final Color color;
+  final String label;
+  final String? value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
+        const SizedBox(width: 5),
+        Text(label, style: AppText.body(11, color: AppColors.textLow)),
+        if (value != null) ...[
+          const SizedBox(width: 4),
+          Text(value!, style: AppText.body(11, color: AppColors.textHi, weight: FontWeight.w700)),
+        ],
+      ],
+    );
+  }
+}
+
+/// "▲ 2.4" / "▼ 1.1" coloured by whether the change is good or bad.
+class DeltaBadge extends StatelessWidget {
+  const DeltaBadge(this.delta, {super.key, this.goodWhenUp = true, this.decimals = 1, this.suffix = ''});
+  final double delta;
+  final bool goodWhenUp;
+  final int decimals;
+  final String suffix;
+
+  @override
+  Widget build(BuildContext context) {
+    final flat = delta.abs() < 0.05;
+    final good = (delta > 0) == goodWhenUp;
+    final c = flat
+        ? AppColors.textLow
+        : good
+            ? AppColors.mint
+            : AppColors.coral;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          flat
+              ? Icons.remove_rounded
+              : delta > 0
+                  ? Icons.arrow_upward_rounded
+                  : Icons.arrow_downward_rounded,
+          size: 12,
+          color: c,
+        ),
+        const SizedBox(width: 2),
+        Text(
+          flat ? 'flat' : '${delta.abs().toStringAsFixed(decimals)}$suffix',
+          style: AppText.body(11, weight: FontWeight.w700, color: c),
+        ),
+      ],
+    );
+  }
+}
+
+class RiskChip extends StatelessWidget {
+  const RiskChip(this.level, {super.key, this.score, this.compact = false});
+  final RiskLevel level;
+  final int? score;
+  final bool compact; // "Moderate" instead of "Moderate risk", no icon
+
+  @override
+  Widget build(BuildContext context) {
+    final text = compact ? level.short : level.label;
+    return ChipTag(
+      score == null ? text : '$text · $score',
+      color: level.color,
+      icon: compact ? null : level.icon,
+    );
+  }
+}
+
+/// Headline number with icon, label, caption and an optional week-on-week change.
+class KpiTile extends StatelessWidget {
+  const KpiTile({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+    this.decimals = 0,
+    this.suffix = '',
+    this.caption,
+    this.delta,
+    this.goodWhenUp = true,
+    this.onTap,
+  });
+
+  final String label;
+  final double value;
+  final IconData icon;
+  final Color color;
+  final int decimals;
+  final String suffix;
+  final String? caption;
+  final double? delta;
+  final bool goodWhenUp;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
     return GlassCard(
-      onTap: () => openPatient(context, p),
-      glow: p.consented ? AppColors.score(p.avgScore) : null,
+      padding: const EdgeInsets.all(14),
+      radius: 20,
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              PatientAvatar(p, size: 50),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${p.name} · ${p.age}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.body(15, color: AppColors.textHi, weight: FontWeight.w700)),
-                    Text(p.condition, style: AppText.body(12.5)),
-                  ],
-                ),
-              ),
-              if (p.consented)
-                ScoreRing(
-                  value: p.avgScore / 100,
-                  size: 56,
-                  stroke: 6,
-                  colors: [AppColors.score(p.avgScore), AppColors.sky],
-                  centerBuilder: (_) => Text(p.avgScore.round().toString(), style: AppText.display(16)),
-                )
-              else
-                const ChipTag('Pending', color: AppColors.amber),
+              IconBubble(icon, color: color, size: 32),
+              const Spacer(),
+              if (delta != null) DeltaBadge(delta!, goodWhenUp: goodWhenUp),
             ],
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              ModeBadge(p.modeId),
-              if (p.recentAlerts > 0) ChipTag('${p.recentAlerts} alerts this week', color: AppColors.amber, icon: Icons.flag_rounded),
-              if (p.consented && p.recentAlerts == 0) const ChipTag('Stable', color: AppColors.mint, icon: Icons.check_rounded),
-            ],
-          ),
-          if (p.consented) ...[
-            const SizedBox(height: 12),
-            ScoreSpark(values: p.scoreSeries, color: AppColors.score(p.avgScore), height: 52),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Text('${p.avgHours.toStringAsFixed(1)} h avg', style: AppText.body(12, color: AppColors.textHi, weight: FontWeight.w600)),
-                Text('  ·  last night ${last!.hours} h', style: AppText.body(12)),
-                const Spacer(),
-                Text('View history', style: AppText.body(12, color: AppColors.lavender, weight: FontWeight.w700)),
-                const Icon(Icons.chevron_right_rounded, color: AppColors.lavender, size: 18),
-              ],
-            ),
-          ],
+          const SizedBox(height: 10),
+          AnimatedNumber(value: value, decimals: decimals, suffix: suffix, style: AppText.display(24)),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body(12, color: AppColors.textHi)),
+          if (caption != null)
+            Text(caption!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body(10.5, color: AppColors.textLow)),
         ],
       ),
     );
   }
 }
 
-/// Compact row used on the Doctor mode page.
-class PatientRowTile extends StatelessWidget {
+/// Label on the left, value on the right (patient profile).
+class InfoRow extends StatelessWidget {
+  const InfoRow(this.label, this.value, {super.key, this.valueColor});
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 110, child: Text(label, style: AppText.body(12.5, color: AppColors.textLow))),
+          Expanded(
+            child: Text(value,
+                style: AppText.body(13, color: valueColor ?? AppColors.textHi, weight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Card header: icon, title, optional subtitle and trailing widget.
+class CardTitle extends StatelessWidget {
+  const CardTitle(this.title, {super.key, this.icon, this.color = AppColors.lavender, this.subtitle, this.trailing});
+  final String title;
+  final IconData? icon;
+  final Color color;
+  final String? subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          if (icon != null) ...[Icon(icon, size: 18, color: color), const SizedBox(width: 8)],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppText.body(14.5, color: AppColors.textHi, weight: FontWeight.w700)),
+                if (subtitle != null) Text(subtitle!, style: AppText.body(11.5, color: AppColors.textLow)),
+              ],
+            ),
+          ),
+          if (trailing != null) trailing!,
+        ],
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Patient & alert tiles ─────────────────────────
+
+/// Patient row used in lists: identity, risk, last night and 14-night trend.
+class PatientRowTile extends ConsumerWidget {
   const PatientRowTile({super.key, required this.patient});
   final DoctorPatient patient;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = patient;
+    final pinned = ref.watch(pinnedPatientsProvider).contains(p.id);
+    final reviewed = ref.watch(reviewedAlertsProvider);
+    final openAlerts = p.alertsWith(thresholdsOf(ref, p.id)).where((a) => !reviewed.contains(a.id)).length;
+    final unread = ref.watch(chatProvider)[p.id]?.unread ?? 0;
+    final last = p.lastNight;
+
     return GlassCard(
       padding: const EdgeInsets.all(14),
       radius: 20,
       onTap: () => openPatient(context, p),
+      borderColor: p.consented && p.risk == RiskLevel.high ? AppColors.coral.withValues(alpha: 0.45) : null,
       child: Row(
         children: [
-          PatientAvatar(p, size: 44),
+          PatientAvatar(p, size: 46),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${p.name} · ${p.age}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.body(14.5, color: AppColors.textHi, weight: FontWeight.w700)),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text('${p.name} · ${p.age}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.body(14.5, color: AppColors.textHi, weight: FontWeight.w700)),
+                    ),
+                    if (pinned) ...[
+                      const SizedBox(width: 4),
+                      const Icon(Icons.push_pin_rounded, size: 14, color: AppColors.amber),
+                    ],
+                  ],
+                ),
                 const SizedBox(height: 2),
-                Text(p.consented ? p.condition : 'Waiting for consent', style: AppText.body(12)),
-                const SizedBox(height: 6),
-                ModeBadge(p.modeId),
+                Text(
+                  p.consented ? p.condition : 'Invited ${p.invitedDaysAgo} days ago · waiting for consent',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.body(12),
+                ),
+                const SizedBox(height: 7),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (p.consented) RiskChip(p.risk, compact: true) else const ChipTag('Pending', color: AppColors.amber),
+                    if (openAlerts > 0)
+                      ChipTag('$openAlerts', color: AppColors.coral, icon: Icons.notifications_active_rounded),
+                    if (unread > 0) ChipTag('$unread', color: AppColors.sky, icon: Icons.chat_bubble_rounded),
+                  ],
+                ),
               ],
             ),
           ),
           const SizedBox(width: 8),
-          if (p.consented)
+          if (p.consented && last != null)
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                ScoreSpark(values: p.scoreSeries, color: AppColors.score(p.avgScore), height: 34, width: 72, strokeWidth: 2),
-                const SizedBox(height: 4),
-                Text('${p.avgHours.toStringAsFixed(1)} h avg', style: AppText.body(11.5, color: AppColors.textHi, weight: FontWeight.w600)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('${last.score}', style: AppText.display(18, color: AppColors.score(last.score))),
+                    const SizedBox(width: 4),
+                    DeltaBadge(p.scoreDelta),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                ScoreSpark(values: p.scoreSeries, color: AppColors.score(p.avgScore), height: 30, width: 70, strokeWidth: 2),
+                const SizedBox(height: 2),
+                Text(syncAgo(p.lastSyncHours),
+                    style: AppText.body(10,
+                        color: p.lastSyncHours >= 36 ? AppColors.amber : AppColors.textLow)),
               ],
             )
           else
-            const ChipTag('Pending', color: AppColors.amber),
+            const Icon(Icons.lock_rounded, color: AppColors.textLow, size: 20),
           const Icon(Icons.chevron_right_rounded, color: AppColors.textLow),
         ],
+      ),
+    );
+  }
+}
+
+/// One alert with patient, details and review action.
+class DoctorAlertTile extends StatelessWidget {
+  const DoctorAlertTile({super.key, required this.alert, this.onReview, this.showPatient = true});
+  final DoctorAlert alert;
+  final VoidCallback? onReview; // null → already reviewed
+  final bool showPatient;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = alert;
+    final c = a.level.color;
+    return GlassCard(
+      padding: EdgeInsets.zero,
+      radius: 20,
+      borderColor: c.withValues(alpha: onReview == null ? 0.12 : 0.35),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              width: 5,
+              decoration: BoxDecoration(
+                color: onReview == null ? c.withValues(alpha: 0.3) : c,
+                borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        IconBubble(a.icon, color: c, size: 34),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(a.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.body(14, color: AppColors.textHi, weight: FontWeight.w700)),
+                              Text(
+                                showPatient ? '${a.patient.name} · ${niceDate(a.date)}' : niceDate(a.date),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.body(11.5, color: AppColors.textLow),
+                              ),
+                            ],
+                          ),
+                        ),
+                        ChipTag(a.level.label, color: c),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(a.detail, style: AppText.body(12.5)),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        if (showPatient)
+                          Pressable(
+                            onTap: () => openPatient(context, a.patient),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Text('Open patient',
+                                  style: AppText.body(12.5, color: AppColors.lavender, weight: FontWeight.w700)),
+                            ),
+                          ),
+                        const Spacer(),
+                        if (onReview != null)
+                          Pressable(
+                            onTap: onReview,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: AppColors.mint.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: AppColors.mint.withValues(alpha: 0.4)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.done_rounded, size: 14, color: AppColors.mint),
+                                  const SizedBox(width: 4),
+                                  Text('Mark reviewed',
+                                      style: AppText.body(12, color: AppColors.mint, weight: FontWeight.w700)),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.done_all_rounded, size: 14, color: AppColors.textLow),
+                              const SizedBox(width: 4),
+                              Text('Reviewed', style: AppText.body(12, color: AppColors.textLow)),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

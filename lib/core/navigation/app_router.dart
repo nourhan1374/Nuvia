@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../features/ai_guardians/alert_detail_screen.dart';
 import '../../features/ai_guardians/insights_screen.dart';
 import '../../features/ai_guardians/notifications_screen.dart';
+import '../../features/doctor/doctor_chat_screen.dart';
 import '../../features/doctor/doctor_dashboard_screen.dart';
-import '../../features/doctor/patient_history_screen.dart';
+import '../../features/doctor/doctor_profile_screen.dart';
+import '../../features/doctor/patient_dashboard_screen.dart';
 import '../../features/live_monitoring/home_screen.dart';
 import '../../features/live_monitoring/live_sensors_screen.dart';
 import '../../features/personalization/hub/mode_hub_screen.dart';
@@ -42,7 +44,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'patient/:id',
-            pageBuilder: (c, s) => _slideUp(s, PatientHistoryScreen(patientId: s.pathParameters['id']!)),
+            pageBuilder: (c, s) => _slideUp(s, PatientDashboardScreen(patientId: s.pathParameters['id']!)),
+          ),
+          GoRoute(
+            path: 'profile',
+            pageBuilder: (c, s) => _slideUp(s, const DoctorProfileScreen()),
+          ),
+          GoRoute(
+            path: 'chat/:id',
+            pageBuilder: (c, s) => _slideUp(s, DoctorChatScreen(patientId: s.pathParameters['id']!)),
           ),
         ],
       ),
