@@ -96,7 +96,7 @@ class _GrowingLineChartState extends State<GrowingLineChart> {
           minY: widget.minY,
           maxY: widget.maxY,
           minX: 0,
-          maxX: (v.length - 1).toDouble(),
+          maxX: v.length > 1 ? (v.length - 1).toDouble() : 1,
           lineBarsData: bars,
           betweenBarsData: widget.band == null
               ? const []
@@ -192,6 +192,16 @@ class NightVitalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (values.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: AppText.display(16)),
+          const SizedBox(height: 12),
+          Text('No data for this night', style: AppText.body(12.5, color: AppColors.textLow)),
+        ],
+      );
+    }
     final mn = values.reduce((a, b) => a < b ? a : b);
     final mx = values.reduce((a, b) => a > b ? a : b);
     final avg = values.reduce((a, b) => a + b) / values.length;
