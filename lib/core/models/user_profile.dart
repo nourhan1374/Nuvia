@@ -6,6 +6,12 @@ int ageFromBirthDate(DateTime birth, {DateTime? today}) {
   return years;
 }
 
+/// Who the account belongs to. Decides which part of the app it can open.
+///
+/// * [user]   – a sleeper with a mattress (all sleep modes except Doctor).
+/// * [doctor] – a clinician: only the doctor dashboard, never their own sleep.
+enum UserRole { user, doctor }
+
 class UserProfile {
   const UserProfile({
     required this.firstName,
@@ -16,6 +22,7 @@ class UserProfile {
     required this.phone,
     required this.heightCm,
     required this.weightKg,
+    this.role = UserRole.user,
   });
 
   /// Signed-out / not-yet-created state.
@@ -41,11 +48,15 @@ class UserProfile {
   final String phone;
   final int heightCm;
   final int weightKg;
+  final UserRole role;
+
+  bool get isDoctor => role == UserRole.doctor;
 
   /// Full name, used across the app (home greeting, profile header).
   String get name => '${firstName.trim()} ${lastName.trim()}'.trim();
 
   String get initials {
+    if (isDoctor && name.isEmpty) return 'Dr';
     final f = firstName.trim();
     final l = lastName.trim();
     if (f.isEmpty && l.isEmpty) return '?';
@@ -63,6 +74,7 @@ class UserProfile {
     String? phone,
     int? heightCm,
     int? weightKg,
+    UserRole? role,
   }) =>
       UserProfile(
         firstName: firstName ?? this.firstName,
@@ -73,6 +85,7 @@ class UserProfile {
         phone: phone ?? this.phone,
         heightCm: heightCm ?? this.heightCm,
         weightKg: weightKg ?? this.weightKg,
+        role: role ?? this.role,
       );
 }
 

@@ -12,7 +12,8 @@ import '../../core/widgets/starfield_background.dart';
 import 'doctor_data.dart';
 import 'doctor_widgets.dart';
 
-/// Full-screen dashboard opened when the user activates Doctor mode.
+/// Home of a doctor account. Doctors only ever see their patients' shared data:
+/// there is no "my sleep" here and no other mode to switch to.
 class DoctorDashboardScreen extends ConsumerStatefulWidget {
   const DoctorDashboardScreen({super.key});
 
@@ -37,7 +38,6 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(userProvider);
-    final unread = ref.watch(unreadAlertsProvider);
     final all = DoctorData.patients;
     final shared = all.where((p) => p.consented).toList();
     final review = shared.where((p) => p.recentAlerts > 0).toList();
@@ -88,12 +88,6 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
                       ),
                     ),
                     CircleIconButton(icon: Icons.person_rounded, onTap: () => context.push('/profile')),
-                    const SizedBox(width: 8),
-                    CircleIconButton(
-                      icon: Icons.notifications_rounded,
-                      badge: unread,
-                      onTap: () => context.push('/notifications'),
-                    ),
                   ],
                 ),
               ),
@@ -131,29 +125,11 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
                   color: const Color(0xFF0E1630).withValues(alpha: 0.92),
                   border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlineButtonX(
-                        label: 'Invite patient',
-                        icon: Icons.person_add_alt_1_rounded,
-                        color: AppColors.teal,
-                        onPressed: () => showNuviaSnack(context, 'Invite link copied — patients choose what to share'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: GradientButton(
-                        label: 'My sleep',
-                        icon: Icons.bedtime_rounded,
-                        height: 52,
-                        onPressed: () {
-                          ref.read(activeModeIdProvider.notifier).state = 'standard';
-                          context.go('/home');
-                        },
-                      ),
-                    ),
-                  ],
+                child: OutlineButtonX(
+                  label: 'Invite patient',
+                  icon: Icons.person_add_alt_1_rounded,
+                  color: AppColors.teal,
+                  onPressed: () => showNuviaSnack(context, 'Invite link copied — patients choose what to share'),
                 ),
               ),
             ],

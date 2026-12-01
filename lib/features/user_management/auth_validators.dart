@@ -10,15 +10,21 @@ import '../../core/models/user_profile.dart';
 const int kMinAge = 1;
 const int kMaxAge = 100;
 
-final RegExp _gmailRe = RegExp(r'^[A-Za-z0-9._%+-]+@gmail\.com$', caseSensitive: false);
+/// name@domain.tld — any provider (Gmail, Outlook, Yahoo, a work domain, …).
+final RegExp _emailRe = RegExp(
+  r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$',
+  caseSensitive: false,
+);
 final RegExp _nameRe = RegExp(r"^\p{L}[\p{L}\s'-]*$", unicode: true);
 final RegExp _phoneRe = RegExp(r'^\+?[0-9]{8,15}$');
 
-/// Only Gmail addresses are accepted (name@gmail.com).
+/// Any valid email address is accepted, not only Gmail.
 String? validateEmail(String? v) {
   final value = v?.trim() ?? '';
   if (value.isEmpty) return 'Please enter your email';
-  if (!_gmailRe.hasMatch(value)) return 'Use a Gmail address, e.g. name@gmail.com';
+  if (value.contains('..') || value.startsWith('.') || value.contains('.@') || !_emailRe.hasMatch(value)) {
+    return 'Enter a valid email, e.g. name@example.com';
+  }
   return null;
 }
 
@@ -88,6 +94,15 @@ String? validatePhone(String? v) {
   return null;
 }
 
+/// The phone field takes digits only (the country code is a fixed prefix).
+String? validatePhoneDigits(String? v) {
+  final d = (v ?? '').trim();
+  if (d.isEmpty) return 'Please enter your phone number';
+  if (!RegExp(r'^[0-9]+$').hasMatch(d)) return 'Use numbers only';
+  if (d.length < 6 || d.length > 14) return 'Enter a valid phone number';
+  return null;
+}
+
 String? validateRequired(String? v, String message) => (v ?? '').trim().isEmpty ? message : null;
 
 /// Wi-Fi password sent to the ESP32 (WPA/WPA2 passphrases are 8-63 characters).
@@ -96,4 +111,40 @@ String? validateWifiPassword(String? v) {
   if (p.isEmpty) return 'Please enter your Wi-Fi password';
   if (p.length < 8) return 'Wi-Fi passwords are at least 8 characters';
   return null;
+}
+
+const double kMinSleepHours = 3;
+const double kMaxSleepHours = 14;
+
+/// Reads hours of sleep typed by the user: "8", "7.5", "7,5" or "7:30".
+/// Returns null when it can't be read.
+double? parseSleepHours(String? v) {
+  final s = (v ?? '').trim().replaceAll(',', '.');
+  if (s.isEmpty) return null;
+  final hm = RegExp(r'^(\d{1,2}):(\d{1,2})$').firstMatch(s);
+  if (hm != null) {
+    final h = int.parse(hm.group(1)!);
+    final m = int.parse(hm.group(2)!);
+    if (m > 59) return null;
+    return h + m / 60;
+  }
+  if (!RegExp(r'^\d{1,2}(\.\d{1,2})?$').hasMatch(s)) return null;
+  return double.parse(s);
+}
+
+String? validateSleepHours(String? v) {
+  if ((v ?? '').trim().isEmpty) return 'Please enter your hours of sleep';
+  final h = parseSleepHours(v);
+  if (h == null) return 'Write it like 8, 7.5 or 7:30';
+  if (h < kMinSleepHours || h > kMaxSleepHours) {
+    return 'Choose between ${kMinSleepHours.round()} and ${kMaxSleepHours.round()} hours';
+  }
+  return null;
+}
+
+/// 8 → "8", 7.5 → "7.5", 7.25 → "7.25".
+String formatHours(double h) {
+  var s = h.toStringAsFixed(2);
+  s = s.replaceFirst(RegExp(r'0+$'), '');
+  return s.endsWith('.') ? s.substring(0, s.length - 1) : s;
 }

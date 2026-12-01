@@ -4,19 +4,49 @@ import 'package:nuvia/core/api/providers.dart';
 import 'package:nuvia/core/models/user_profile.dart';
 import 'package:nuvia/features/user_management/auth_service.dart';
 import 'package:nuvia/features/user_management/auth_validators.dart';
+import 'package:nuvia/core/navigation/app_router.dart';
 import 'package:nuvia/features/user_management/dial_codes.dart';
 
 void main() {
-  group('email (Gmail only)', () {
-    test('accepts gmail addresses', () {
-      expect(validateEmail('nour@gmail.com'), isNull);
-      expect(validateEmail('  Nour.Ahmed+1@GMAIL.com '), isNull);
+  group('email (any provider)', () {
+    test('accepts any valid address', () {
+      for (final ok in [
+        'nour@gmail.com',
+        '  Nour.Ahmed+1@GMAIL.com ',
+        'nour@yahoo.com',
+        'dr.sara@hospital.org',
+        'nour@gmail.com.eg',
+        'a.b@uni.edu.eg',
+      ]) {
+        expect(validateEmail(ok), isNull, reason: ok);
+      }
     });
 
-    test('rejects everything else', () {
-      for (final bad in ['', 'nour@yahoo.com', 'nour@gmail.co', 'nour@gmail.com.eg', 'nour gmail.com', '@gmail.com']) {
+    test('rejects malformed addresses', () {
+      for (final bad in ['', 'nour', 'nour@gmail', 'nour gmail.com', '@gmail.com', 'nour@.com', 'no..ur@gmail.com', 'nour@gmail.c']) {
         expect(validateEmail(bad), isNotNull, reason: bad);
       }
+    });
+  });
+
+  group('typed hours of sleep', () {
+    test('reads 8, 7.5, 7,5 and 7:30', () {
+      expect(parseSleepHours('8'), 8);
+      expect(parseSleepHours('7.5'), 7.5);
+      expect(parseSleepHours('7,5'), 7.5);
+      expect(parseSleepHours('7:30'), 7.5);
+      expect(parseSleepHours('7:75'), isNull);
+      expect(parseSleepHours('abc'), isNull);
+    });
+
+    test('validates the range', () {
+      expect(validateSleepHours('8'), isNull);
+      expect(validateSleepHours(''), isNotNull);
+      expect(validateSleepHours('2'), isNotNull);
+      expect(validateSleepHours('15'), isNotNull);
+      expect(formatHours(8), '8');
+      expect(formatHours(7.5), '7.5');
+      expect(formatHours(10), '10');
     });
   });
 
@@ -91,6 +121,20 @@ void main() {
       expect(normalizePhoneFor('+20 010 1234 5678', 'Egyptian'), '+201012345678');
     });
 
+    test('phone field: digits only, country code is a fixed prefix', () {
+      expect(validatePhoneDigits('1012345678'), isNull);
+      expect(validatePhoneDigits(''), isNotNull);
+      expect(validatePhoneDigits('+201012345678'), isNotNull); // no + or symbols
+      expect(validatePhoneDigits('101-234'), isNotNull);
+      expect(validatePhoneDigits('123'), isNotNull); // too short
+      expect(dialPrefixFor('Egyptian'), '+20 ');
+      expect(dialPrefixFor('Other'), isNull);
+      expect(buildPhone('01012345678', 'Egyptian'), '+201012345678');
+      expect(buildPhone('1012345678', 'Egyptian'), '+201012345678');
+      expect(buildPhone('0555123456', 'Other'), '0555123456');
+      expect(localPhone('+201012345678', 'Egyptian'), '1012345678');
+    });
+
     test('initials', () {
       expect(UserProfile.empty.initials, '?');
       expect(UserProfile.empty.copyWith(firstName: 'nour', lastName: 'ahmed').initials, 'NA');
@@ -148,6 +192,90 @@ void main() {
       auth.deleteAccount();
       expect(auth.emailExists('nour@gmail.com'), isFalse);
       expect(container.read(userProvider).email, isEmpty);
+    });
+  });
+
+  group('roles', () {
+    test('doctor accounts: email + password only, doctor mode, no switching', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final auth = container.read(authServiceProvider);
+
+      final doctor = UserProfile.empty.copyWith(email: 'dr.sara@hospital.org', role: UserRole.doctor);
+      expect((await auth.register(email: 'dr.sara@hospital.org', password: 'Abcdef1!', profile: doctor)).success, isTrue);
+      expect(container.read(userProvider).isDoctor, isTrue);
+      expect(container.read(activeModeIdProvider), kDoctorModeId);
+
+      expect(auth.setMode('standard'), isFalse); // a doctor stays a doctor
+      expect(container.read(activeModeIdProvider), kDoctorModeId);
+
+      auth.updateProfile(container.read(userProvider).copyWith(firstName: 'Sara', role: UserRole.user));
+      expect(container.read(userProvider).isDoctor, isTrue); // role can't be edited
+
+      auth.logout();
+      await auth.login('dr.sara@hospital.org', 'Abcdef1!');
+      expect(container.read(activeModeIdProvider), kDoctorModeId);
+    });
+
+    test('users pick a mode once at sign-up, then it is locked', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final auth = container.read(authServiceProvider);
+      await auth.register(email: 'nour@yahoo.com', password: 'Abcdef1!', profile: UserProfile.empty.copyWith(email: 'nour@yahoo.com'));
+
+      expect(auth.setMode(kDoctorModeId), isFalse); // never doctor
+      expect(auth.setMode('student', goalHours: 7.5), isTrue); // the sign-up choice
+      expect(auth.setMode('athlete'), isFalse); // can't switch afterwards
+      expect(auth.setMode('student', goalHours: 7), isTrue); // same mode: goal edits are fine
+      expect(container.read(activeModeIdProvider), 'student');
+      expect(container.read(sleepGoalProvider), 7);
+
+      auth.logout();
+      await auth.login('nour@yahoo.com', 'Abcdef1!');
+      expect(container.read(activeModeIdProvider), 'student');
+      expect(auth.setMode('athlete'), isFalse); // still locked after signing in again
+      expect(container.read(userModesProvider).any((m) => m.id == kDoctorModeId), isFalse);
+    });
+
+    test('route guard', () {
+      final user = UserProfile.empty.copyWith(email: 'nour@yahoo.com');
+      final doctor = UserProfile.empty.copyWith(email: 'dr@x.org', role: UserRole.doctor);
+
+      expect(guardRoute(UserProfile.empty, '/home'), '/login');
+      expect(guardRoute(UserProfile.empty, '/register'), isNull);
+
+      expect(guardRoute(doctor, '/home'), '/doctor');
+      expect(guardRoute(doctor, '/pair'), '/doctor');
+      expect(guardRoute(doctor, '/modes/standard'), '/doctor');
+      expect(guardRoute(doctor, '/doctor/patient/sara'), isNull);
+      expect(guardRoute(doctor, '/profile'), isNull);
+
+      expect(guardRoute(user, '/doctor'), '/home');
+      expect(guardRoute(user, '/modes/doctor'), '/modes');
+      expect(guardRoute(user, '/hub/doctor'), '/home');
+      expect(guardRoute(user, '/modes/student'), isNull);
+    });
+  });
+
+  group('per-account data', () {
+    test('devices and mode stay with their own account', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final auth = container.read(authServiceProvider);
+
+      await auth.register(email: 'a@x.com', password: 'Abcdef1!', profile: UserProfile.empty.copyWith(email: 'a@x.com'));
+      container.read(devicesProvider.notifier).state = const [
+        PairedDevice(id: 'd1', name: 'NUVIA Mattress', serial: 'NV-1', firmware: 'v1', signal: 1, online: true),
+      ];
+      auth.logout();
+      expect(container.read(devicesProvider), isEmpty);
+
+      await auth.register(email: 'b@x.com', password: 'Abcdef1!', profile: UserProfile.empty.copyWith(email: 'b@x.com'));
+      expect(container.read(devicesProvider), isEmpty);
+      auth.logout();
+
+      await auth.login('a@x.com', 'Abcdef1!');
+      expect(container.read(devicesProvider).single.serial, 'NV-1');
     });
   });
 }

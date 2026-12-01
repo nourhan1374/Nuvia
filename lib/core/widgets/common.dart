@@ -129,6 +129,7 @@ class NuviaTextField extends StatefulWidget {
     this.hint,
     this.helper,
     this.textDirection,
+    this.prefixText,
   });
 
   final TextEditingController controller;
@@ -160,11 +161,19 @@ class NuviaTextField extends StatefulWidget {
   /// Force a direction (e.g. LTR for phone numbers and emails inside RTL text).
   final TextDirection? textDirection;
 
+  /// Fixed text before the input that the user can't edit (e.g. "+20 ").
+  final String? prefixText;
+
   @override
   State<NuviaTextField> createState() => _NuviaTextFieldState();
 }
 
 class _NuviaTextFieldState extends State<NuviaTextField> {
+  late final Map<Type, Action<Intent>> _noClipboard = {
+    CopySelectionTextIntent: CallbackAction<CopySelectionTextIntent>(onInvoke: (_) => null),
+    PasteTextIntent: CallbackAction<PasteTextIntent>(onInvoke: (_) => null),
+  };
+
   final _focus = FocusNode();
   bool _focused = false;
   bool _hidden = true;
@@ -198,9 +207,14 @@ class _NuviaTextFieldState extends State<NuviaTextField> {
             ? [BoxShadow(color: AppColors.violet.withValues(alpha: 0.3), blurRadius: 18, spreadRadius: -4)]
             : const [],
       ),
-      child: TextFormField(
+      // Password fields: copy, cut and paste are blocked (long-press menu and
+      // Ctrl/Cmd+C/X/V), even while the password is shown with the eye button.
+      child: Actions(
+        actions: widget.obscure ? _noClipboard : const <Type, Action<Intent>>{},
+        child: TextFormField(
         controller: widget.controller,
         focusNode: _focus,
+        enableInteractiveSelection: !widget.obscure,
         obscureText: widget.obscure && _hidden,
         keyboardType: widget.keyboardType,
         textInputAction: widget.textInputAction,
@@ -223,6 +237,8 @@ class _NuviaTextFieldState extends State<NuviaTextField> {
           focusedErrorBorder: InputBorder.none,
           labelText: widget.label,
           hintText: widget.hint,
+          prefixText: widget.prefixText,
+          prefixStyle: AppText.body(15, color: AppColors.textMid, weight: FontWeight.w700),
           hintStyle: AppText.body(14, color: AppColors.textLow.withValues(alpha: 0.6)),
           helperText: widget.helper,
           helperStyle: AppText.body(11.5, color: AppColors.textLow),
@@ -250,6 +266,7 @@ class _NuviaTextFieldState extends State<NuviaTextField> {
               : widget.trailing,
           contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 4),
         ),
+      ),
       ),
     );
   }

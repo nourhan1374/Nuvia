@@ -42,7 +42,11 @@ class ProfileScreen extends ConsumerWidget {
           ),
         );
 
-    final isDoctor = ref.watch(activeModeIdProvider) == 'doctor';
+    // Doctors: email + password account, no own sleep, no mattresses, no mode choice.
+    final isDoctor = user.isDoctor;
+    final displayName = isDoctor
+        ? (user.name.isEmpty ? 'Doctor account' : 'Dr. ${user.name}')
+        : user.name;
     return Scaffold(
       body: StarfieldBackground(
         showClouds: false,
@@ -71,7 +75,7 @@ class ProfileScreen extends ConsumerWidget {
                     children: [
                       _AvatarRing(initials: user.initials),
                       const SizedBox(height: 14),
-                      Text(user.name, style: AppText.display(22)),
+                      Text(displayName, style: AppText.display(22)),
                       const SizedBox(height: 4),
                       Text(user.email, style: AppText.body(14)),
                       if (user.nationality.isNotEmpty || user.phone.isNotEmpty) ...[
@@ -85,13 +89,13 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (!isDoctor) ...[
               const SizedBox(height: 20),
               FadeSlideIn(
                 delay: stagger(2),
                 child: Row(
                   children: [
                     Expanded(child: _Stat(label: 'Age', value: '${user.age}', unit: 'yrs')),
-                    if (!isDoctor) ...[
                     const SizedBox(width: 10),
                     Expanded(
                       child: _Stat(
@@ -108,11 +112,23 @@ class ProfileScreen extends ConsumerWidget {
                         unit: metric ? 'kg' : 'lb',
                       ),
                     ),
-                    ],
                   ],
                 ),
               ),
-              const SectionHeader('Sleep mode'),
+              ],
+              SectionHeader(isDoctor ? 'Account type' : 'Sleep mode'),
+              if (isDoctor)
+                const GlassCard(
+                  padding: EdgeInsets.symmetric(vertical: 6),
+                  child: _SettingTile(
+                    icon: Icons.medical_services_rounded,
+                    color: AppColors.teal,
+                    title: 'Doctor',
+                    subtitle: 'You only see what your patients choose to share',
+                    trailing: Icon(Icons.lock_rounded, color: AppColors.textLow, size: 18),
+                  ),
+                )
+              else
               Builder(builder: (context) {
                 final active = ref.watch(activeModeProvider);
                 return GlassCard(
@@ -121,9 +137,9 @@ class ProfileScreen extends ConsumerWidget {
                     icon: active.icon,
                     color: active.colors.first,
                     title: active.name,
-                    subtitle: active.tagline,
-                    trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textLow),
-                    onTap: () => _modeSheet(context, ref),
+                    // Chosen once at sign-up; it can't be changed from the profile.
+                    subtitle: '${active.tagline} · chosen at sign-up',
+                    trailing: const Icon(Icons.lock_rounded, color: AppColors.textLow, size: 18),
                   ),
                 );
               }),
@@ -150,7 +166,8 @@ class ProfileScreen extends ConsumerWidget {
                         children: [
                           const Icon(Icons.add_circle_rounded, color: AppColors.lavender),
                           const SizedBox(width: 10),
-                          Text('Pair a new mattress', style: AppText.body(14.5, color: AppColors.lavender, weight: FontWeight.w800)),
+                          Text(devices.isEmpty ? 'Pair your mattress' : 'Pair a new mattress',
+                              style: AppText.body(14.5, color: AppColors.lavender, weight: FontWeight.w800)),
                         ],
                       ),
                     ),
@@ -161,7 +178,12 @@ class ProfileScreen extends ConsumerWidget {
               const SectionHeader('Notifications'),
               GlassCard(
                 padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Column(children: [
+                child: Column(children: isDoctor
+                    ? [
+                        toggle('guardian_alerts', Icons.shield_rounded, 'Patient alerts', 'When a patient\'s Guardian flags something', AppColors.coral),
+                        toggle('weekly_summary', Icons.calendar_month_rounded, 'Weekly patient digest', 'Every Sunday', AppColors.sky),
+                      ]
+                    : [
                   toggle('guardian_alerts', Icons.shield_rounded, 'Guardian alerts', 'Unusual patterns during the night', AppColors.coral),
                   toggle('morning_report', Icons.wb_twilight_rounded, 'Morning report', 'Your sleep summary when you wake', AppColors.amber),
                   toggle('bedtime_reminder', Icons.alarm_rounded, 'Bedtime reminder', 'A gentle nudge to wind down', AppColors.lavender),
@@ -172,9 +194,12 @@ class ProfileScreen extends ConsumerWidget {
               GlassCard(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Column(children: [
+                  if (!isDoctor) ...[
                   toggle('share_doctor', Icons.medical_services_rounded, 'Share with my doctor', 'Doctor dashboard can view your reports', AppColors.teal),
                   toggle('improve_models', Icons.science_rounded, 'Help improve NUVIA', 'Use anonymised data to train models', AppColors.sky),
+                  ],
                   toggle('biometric_lock', Icons.fingerprint_rounded, 'Biometric app lock', 'Face / fingerprint to open NUVIA', AppColors.lavender),
+                  if (!isDoctor)
                   _SettingTile(
                     icon: Icons.download_rounded,
                     color: AppColors.mint,
@@ -187,7 +212,7 @@ class ProfileScreen extends ConsumerWidget {
                     icon: Icons.delete_forever_rounded,
                     color: AppColors.coral,
                     title: 'Delete account',
-                    subtitle: 'Permanently remove your data',
+                    subtitle: isDoctor ? 'Permanently remove your doctor account' : 'Permanently remove your data',
                     trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textLow),
                     onTap: () => _confirmDelete(context, ref),
                   ),
@@ -242,11 +267,12 @@ class ProfileScreen extends ConsumerWidget {
     final first = TextEditingController(text: user.firstName);
     final last = TextEditingController(text: user.lastName);
     final nationality = TextEditingController(text: user.nationality);
-    final phone = TextEditingController(text: user.phone);
+    final phone = TextEditingController(text: localPhone(user.phone, user.nationality)); // digits only
     final birth = TextEditingController(text: user.birthDate == null ? '' : formatBirthDate(user.birthDate!));
     DateTime? birthDate = user.birthDate;
     var height = user.heightCm.toDouble();
     var weight = user.weightKg.toDouble();
+    final isDoctor = user.isDoctor; // doctors: optional name only
     String? formError;
     showModalBottomSheet<void>(
       context: context,
@@ -276,6 +302,7 @@ class ProfileScreen extends ConsumerWidget {
                     textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: 14),
+                  if (!isDoctor) ...[
                   NuviaTextField(
                     controller: nationality,
                     label: 'Nationality',
@@ -287,10 +314,7 @@ class ProfileScreen extends ConsumerWidget {
                         ctx,
                         selected: nationality.text.isEmpty ? null : nationality.text,
                       );
-                      if (picked != null) {
-                        setTextAtEnd(phone, applyDialCode(phone.text, nationality.text, picked));
-                        nationality.text = picked;
-                      }
+                      if (picked != null) setSheet(() => nationality.text = picked); // updates the +code prefix
                     },
                   ),
                   const SizedBox(height: 14),
@@ -298,11 +322,13 @@ class ProfileScreen extends ConsumerWidget {
                     controller: phone,
                     label: 'Phone number',
                     icon: Icons.phone_rounded,
-                    keyboardType: TextInputType.phone,
+                    keyboardType: TextInputType.number,
                     textDirection: TextDirection.ltr,
+                    prefixText: dialPrefixFor(nationality.text),
+                    hint: 'Numbers only',
                     inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s\-()]')),
-                      LengthLimitingTextInputFormatter(20),
+                      FilteringTextInputFormatter.digitsOnly, // numbers only
+                      LengthLimitingTextInputFormatter(14),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -321,9 +347,8 @@ class ProfileScreen extends ConsumerWidget {
                     },
                   ),
                   const SizedBox(height: 14),
-                  if (ref.read(activeModeIdProvider) != 'doctor') ...[
-                    _SliderRow(label: 'Height', value: height, min: 80, max: 220, unit: 'cm', onChanged: (v) => setSheet(() => height = v)),
-                    _SliderRow(label: 'Weight', value: weight, min: 15, max: 200, unit: 'kg', onChanged: (v) => setSheet(() => weight = v)),
+                  _SliderRow(label: 'Height', value: height, min: 80, max: 220, unit: 'cm', onChanged: (v) => setSheet(() => height = v)),
+                  _SliderRow(label: 'Weight', value: weight, min: 15, max: 200, unit: 'kg', onChanged: (v) => setSheet(() => weight = v)),
                   ],
                   if (formError != null)
                     Padding(
@@ -334,10 +359,26 @@ class ProfileScreen extends ConsumerWidget {
                   GradientButton(
                     label: 'Save',
                     onPressed: () {
+                      if (isDoctor) {
+                        // Name is optional for doctors, but must be valid if typed.
+                        String? opt(String v, String label) => v.trim().isEmpty ? null : validateName(v, label: label);
+                        final error = opt(first.text, 'first name') ?? opt(last.text, 'last name');
+                        if (error != null) {
+                          setSheet(() => formError = error);
+                          return;
+                        }
+                        ref.read(authServiceProvider).updateProfile(user.copyWith(
+                              firstName: first.text.trim(),
+                              lastName: last.text.trim(),
+                            ));
+                        Navigator.pop(ctx);
+                        showNuviaSnack(context, 'Profile updated');
+                        return;
+                      }
                       final error = validateName(first.text, label: 'first name') ??
                           validateName(last.text, label: 'last name') ??
                           validateRequired(nationality.text, 'Please select your nationality') ??
-                          validatePhone(phone.text) ??
+                          validatePhoneDigits(phone.text) ??
                           validateBirthDate(birthDate);
                       if (error != null) {
                         setSheet(() => formError = error);
@@ -347,7 +388,7 @@ class ProfileScreen extends ConsumerWidget {
                             firstName: first.text.trim(),
                             lastName: last.text.trim(),
                             nationality: nationality.text.trim(),
-                            phone: normalizePhoneFor(phone.text, nationality.text.trim()),
+                            phone: buildPhone(phone.text, nationality.text.trim()),
                             birthDate: birthDate,
                             heightCm: height.round(),
                             weightKg: weight.round(),
@@ -361,45 +402,6 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  /// Single-select: exactly one mode is active at a time.
-  void _modeSheet(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Consumer(
-        builder: (ctx, ref, _) {
-          final modes = ref.watch(modesProvider);
-          final activeId = ref.watch(activeModeIdProvider);
-          return _Sheet(
-            title: 'Choose your mode',
-            child: Column(
-              children: [
-                for (final m in modes)
-                  _SettingTile(
-                    icon: m.icon,
-                    color: m.colors.first,
-                    title: m.name,
-                    subtitle: m.tagline,
-                    trailing: Icon(
-                      m.id == activeId ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                      color: m.id == activeId ? m.colors.first : AppColors.textLow,
-                    ),
-                    onTap: () {
-                      ref.read(activeModeIdProvider.notifier).state = m.id;
-                      ref.read(sleepGoalProvider.notifier).state = m.defaultGoalHours;
-                      Navigator.pop(ctx);
-                      showNuviaSnack(context, '${m.name} mode is on');
-                    },
-                  ),
-              ],
-            ),
-          );
-        },
       ),
     );
   }
@@ -423,7 +425,7 @@ class ProfileScreen extends ConsumerWidget {
             children: [
               action(Icons.fact_check_rounded, 'Run sensor self-test', AppColors.mint, () {
                 Navigator.pop(ctx);
-                context.push('/pair');
+                context.push(Uri(path: '/pair', queryParameters: {'serial': d.serial}).toString());
               }),
               action(Icons.restart_alt_rounded, 'Restart sensors', AppColors.sky, () {
                 Navigator.pop(ctx);
@@ -435,7 +437,7 @@ class ProfileScreen extends ConsumerWidget {
               }),
               action(Icons.wifi_rounded, 'Wi-Fi settings', AppColors.lavender, () {
                 Navigator.pop(ctx);
-                context.push('/pair');
+                context.push(Uri(path: '/pair', queryParameters: {'serial': d.serial}).toString());
               }),
               action(Icons.link_off_rounded, 'Unpair this mattress', AppColors.coral, () {
                 ref.read(devicesProvider.notifier).state =

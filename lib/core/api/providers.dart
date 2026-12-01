@@ -89,6 +89,13 @@ final selectedNightProvider = StateProvider<int>((ref) => 0);
 // ───────────── Module 4 · Personalization ─────────────
 
 final modesProvider = Provider<List<SleepMode>>((ref) => MockRepository.modes);
+
+/// Modes a normal user may pick. Doctor mode belongs to doctor accounts only.
+final userModesProvider = Provider<List<SleepMode>>(
+  (ref) => ref.watch(modesProvider).where((m) => m.id != kDoctorModeId).toList(),
+);
+
+const kDoctorModeId = 'doctor';
 final activeModeIdProvider = StateProvider<String>((ref) => 'standard');
 final activeModeProvider = Provider<SleepMode>((ref) {
   final id = ref.watch(activeModeIdProvider);
