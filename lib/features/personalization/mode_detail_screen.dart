@@ -11,7 +11,14 @@ import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/motion.dart';
 import '../doctor/doctor_data.dart';
 import '../doctor/doctor_widgets.dart';
+import 'state/personalization_models.dart';
+import 'state/personalization_providers.dart';
+import 'widgets/care_contacts_card.dart';
+import 'widgets/schedule_editor.dart';
 
+/// Preview and configure one mode: what changes, goal, schedule, the mode's
+/// own settings and (for care modes) who is linked. Nothing is applied until
+/// the user taps Activate / Save.
 class ModeDetailScreen extends ConsumerStatefulWidget {
   const ModeDetailScreen({super.key, required this.modeId});
   final String modeId;
@@ -21,85 +28,63 @@ class ModeDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
-  late SleepMode _mode;
+  late final SleepMode _mode;
   late double _goal;
-  late TimeOfDay _bed;
-  late TimeOfDay _wake;
+  late SleepSchedule _schedule;
   late Map<String, bool> _settings;
   bool _saving = false;
 
-  List<(String, String, bool)> get _dependents => _mode.id == 'doctor'
-      ? [
-          ('Patient A', 'Sleep reports · Alerts', true),
-          ('Patient B', 'Reports only', false),
-        ]
-      : [
-          ('Mom', 'Bed-exit · Vitals', true),
-          ('Grandpa', 'Alerts only', false),
-        ];
+  bool get _isDoctor => _mode.id == 'doctor';
 
   @override
   void initState() {
     super.initState();
-    _mode = ref.read(modesProvider).firstWhere((m) => m.id == widget.modeId, orElse: () => ref.read(modesProvider).first);
+    _mode = modeById(ref.read(modesProvider), widget.modeId);
+    final prefs = ref.read(modePreferencesProvider.notifier).of(_mode);
     final isActive = ref.read(activeModeIdProvider) == _mode.id;
-    _goal = isActive ? ref.read(sleepGoalProvider) : _mode.defaultGoalHours;
-    final s = ref.read(scheduleProvider);
-    _bed = s.bedtime;
-    _wake = s.wake;
-    _settings = {for (var i = 0; i < _mode.settings.length; i++) _mode.settings[i]: i == 0};
+    // The active goal can also be changed elsewhere (e.g. Profile), so it wins.
+    _goal = isActive ? ref.read(sleepGoalProvider) : prefs.goalHours;
+    _schedule = ref.read(scheduleProvider);
+    _settings = Map.of(prefs.settings);
   }
 
-  Future<void> _pickTime(bool bed) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: bed ? _bed : _wake,
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: ColorScheme.dark(
-            primary: _mode.colors.first,
-            surface: AppColors.surfaceHi,
-            onSurface: AppColors.textHi,
-          ),
-        ),
-        child: child!,
-      ),
-    );
-    if (picked == null) return;
+  ModePreferences get _prefs => ModePreferences(goalHours: _goal, settings: Map.unmodifiable(_settings));
+
+  void _resetDefaults() {
+    final d = ModePreferences.defaultsFor(_mode);
     setState(() {
-      if (bed) {
-        _bed = picked;
-      } else {
-        _wake = picked;
-      }
+      _goal = d.goalHours;
+      _settings = Map.of(d.settings);
     });
+    showNuviaSnack(context, 'Defaults restored — tap Save to keep them', icon: Icons.restart_alt_rounded);
   }
 
   Future<void> _activate() async {
+    final wasActive = ref.read(activeModeIdProvider) == _mode.id;
     setState(() => _saving = true);
-    await Future<void>.delayed(const Duration(milliseconds: 900));
+    // Stand-in for the backend call that will store the preferences.
+    await Future<void>.delayed(const Duration(milliseconds: 700));
     if (!mounted) return;
-    ref.read(activeModeIdProvider.notifier).state = _mode.id;
-    ref.read(sleepGoalProvider.notifier).state = _goal;
-    ref.read(scheduleProvider.notifier).state = SleepSchedule(_bed, _wake);
-    if (_mode.id == 'doctor') {
+
+    ref.read(personalizationControllerProvider).activate(_mode, prefs: _prefs, schedule: _schedule);
+    setState(() => _saving = false);
+
+    if (wasActive) {
+      showNuviaSnack(context, '${_mode.name} settings saved');
+      if (context.canPop()) context.pop();
+      return;
+    }
+    if (_isDoctor) {
       // Doctor mode has its own dashboard instead of the patient tabs.
       context.go('/doctor');
       return;
     }
     showNuviaSnack(context, '${_mode.name} mode is on — welcome to your space');
     if (_mode.id == 'standard') {
-      context.pop();
+      if (context.canPop()) context.pop();
     } else {
       context.go('/hub/${_mode.id}'); // every mode opens its own space
     }
-  }
-
-  double get _hoursInBed {
-    final b = _bed.hour * 60 + _bed.minute;
-    var w = _wake.hour * 60 + _wake.minute;
-    if (w <= b) w += 24 * 60;
-    return (w - b) / 60;
   }
 
   @override
@@ -113,7 +98,7 @@ class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
         children: [
           CustomScrollView(
             slivers: [
-              SliverToBoxAdapter(child: _header(context)),
+              SliverToBoxAdapter(child: _header(context, isActive)),
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(20, 8, 20, bottomInset + 100),
                 sliver: SliverList(
@@ -127,104 +112,46 @@ class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
                       FadeSlideIn(
                         delay: stagger(2 + i),
                         offset: const Offset(0.1, 0),
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(shape: BoxShape.circle, gradient: _mode.gradient),
-                                child: const Icon(Icons.check_rounded, color: Colors.white, size: 16),
-                              ),
-                              const SizedBox(width: 12),
-                              Text(_mode.features[i], style: AppText.body(14.5, color: AppColors.textHi, weight: FontWeight.w700)),
-                            ],
-                          ),
-                        ),
+                        child: _FeatureRow(text: _mode.features[i], gradient: _mode.gradient),
                       ),
                     const SectionHeader('Personal goal'),
-                    GlassCard(
-                      child: Column(
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              AnimatedNumber(
-                                value: _goal,
-                                decimals: 1,
-                                duration: const Duration(milliseconds: 300),
-                                style: AppText.display(40, weight: FontWeight.w500),
-                              ),
-                              const SizedBox(width: 6),
-                              Text('hours of sleep', style: AppText.body(14)),
-                            ],
-                          ),
-                          SliderTheme(
-                            data: SliderTheme.of(context).copyWith(
-                              activeTrackColor: _mode.colors.first,
-                              thumbColor: Colors.white,
-                              inactiveTrackColor: Colors.white.withValues(alpha: 0.1),
-                              overlayColor: _mode.colors.first.withValues(alpha: 0.2),
-                              trackHeight: 6,
-                            ),
-                            child: Slider(
-                              value: _goal,
-                              min: 5,
-                              max: 10,
-                              divisions: 10,
-                              onChanged: (v) => setState(() => _goal = v),
-                            ),
-                          ),
-                          Row(
-                            children: [
-                              Text('5h', style: AppText.body(11, color: AppColors.textLow)),
-                              const Spacer(),
-                              Text('10h', style: AppText.body(11, color: AppColors.textLow)),
-                            ],
-                          ),
-                        ],
-                      ),
+                    _GoalCard(
+                      goal: _goal,
+                      color: _mode.colors.first,
+                      onChanged: (v) => setState(() => _goal = v),
                     ),
                     const SectionHeader('Schedule'),
-                    Row(
-                      children: [
-                        Expanded(child: _TimeTile(icon: Icons.bedtime_rounded, label: 'Bedtime', time: tod(_bed), color: AppColors.lavender, onTap: () => _pickTime(true))),
-                        const SizedBox(width: 12),
-                        Expanded(child: _TimeTile(icon: Icons.wb_sunny_rounded, label: 'Wake up', time: tod(_wake), color: AppColors.amber, onTap: () => _pickTime(false))),
-                      ],
+                    ScheduleEditor(
+                      schedule: _schedule,
+                      goalHours: _goal,
+                      accent: _mode.colors.first,
+                      onChanged: (s) => setState(() => _schedule = s),
                     ),
-                    const SizedBox(height: 10),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 300),
-                      child: Text(
-                        _hoursInBed + 0.01 < _goal
-                            ? 'Heads up: this window gives ${_hoursInBed.toStringAsFixed(1)}h in bed — less than your ${_goal.toStringAsFixed(1)}h goal.'
-                            : 'This window gives ${_hoursInBed.toStringAsFixed(1)}h in bed. ',
-                        key: ValueKey(_hoursInBed + _goal),
-                        style: AppText.body(12.5, color: _hoursInBed + 0.01 < _goal ? AppColors.amber : AppColors.textLow),
+                    if (_mode.settings.isNotEmpty) ...[
+                      SectionHeader('Mode settings', action: 'Reset', onAction: _resetDefaults),
+                      GlassCard(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                        child: Column(
+                          children: [
+                            for (final key in _mode.settings)
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(key,
+                                        style: AppText.body(14, color: AppColors.textHi, weight: FontWeight.w600)),
+                                  ),
+                                  Switch(
+                                    value: _settings[key] ?? false,
+                                    onChanged: (v) => setState(() => _settings[key] = v),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SectionHeader('Mode settings'),
-                    GlassCard(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                      child: Column(
-                        children: [
-                          for (final key in _mode.settings)
-                            Row(
-                              children: [
-                                Expanded(child: Text(key, style: AppText.body(14, color: AppColors.textHi, weight: FontWeight.w600))),
-                                Switch(
-                                  value: _settings[key] ?? false,
-                                  onChanged: (v) => setState(() => _settings[key] = v),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (_mode.id != 'doctor') ...[
+                    ],
+                    if (!_isDoctor) ...[
+                      const SizedBox(height: 14),
                       OutlineButtonX(
                         label: 'Preview your ${_mode.name} space',
                         icon: Icons.auto_awesome_rounded,
@@ -232,7 +159,7 @@ class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
                         onPressed: () => context.push('/hub/${_mode.id}'),
                       ),
                     ],
-                    if (_mode.id == 'doctor') ...[
+                    if (_isDoctor) ...[
                       const SectionHeader('Patient histories'),
                       for (var i = 0; i < DoctorData.patients.length; i++)
                         FadeSlideIn(
@@ -252,42 +179,11 @@ class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
                       ),
                     ] else if (_mode.hasDependents) ...[
                       const SectionHeader('People & permissions'),
-                      GlassCard(
-                        child: Column(
-                          children: [
-                            for (final d in _dependents)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: Row(
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 20,
-                                      backgroundColor: _mode.colors.first.withValues(alpha: 0.25),
-                                      child: Text(d.$1[0], style: AppText.display(15)),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(d.$1, style: AppText.body(14.5, color: AppColors.textHi, weight: FontWeight.w700)),
-                                          Text(d.$2, style: AppText.body(12)),
-                                        ],
-                                      ),
-                                    ),
-                                    ChipTag(d.$3 ? 'Consented' : 'Pending', color: d.$3 ? AppColors.mint : AppColors.amber),
-                                  ],
-                                ),
-                              ),
-                            OutlineButtonX(
-                              label: 'Invite someone',
-                              icon: Icons.person_add_alt_1_rounded,
-                              color: _mode.colors.first,
-                              onPressed: () => showNuviaSnack(context, 'Invite link copied — they\'ll need to accept sharing'),
-                            ),
-                          ],
-                        ),
-                      ),
+                      CareContactsCard(mode: _mode),
+                    ],
+                    if (_mode.id == 'baby') ...[
+                      const SizedBox(height: 14),
+                      _SafetyNote(color: _mode.colors.first),
                     ],
                   ]),
                 ),
@@ -311,7 +207,7 @@ class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
     );
   }
 
-  Widget _header(BuildContext context) {
+  Widget _header(BuildContext context, bool isActive) {
     return Container(
       height: 300,
       decoration: BoxDecoration(
@@ -328,8 +224,17 @@ class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
             Positioned(
               left: 16,
               top: 8,
-              child: CircleIconButton(icon: Icons.arrow_back_rounded, onTap: () => context.pop()),
+              child: CircleIconButton(
+                icon: Icons.arrow_back_rounded,
+                onTap: () => context.canPop() ? context.pop() : context.go('/modes'),
+              ),
             ),
+            if (isActive)
+              Positioned(
+                right: 16,
+                top: 16,
+                child: const ChipTag('Active', color: AppColors.mint, icon: Icons.check_circle_rounded),
+              ),
             Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -354,7 +259,11 @@ class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
                   ),
                   Text(_mode.name, style: AppText.display(28)),
                   const SizedBox(height: 4),
-                  Text(_mode.tagline, style: AppText.body(14, color: Colors.white70)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Text(_mode.tagline,
+                        textAlign: TextAlign.center, style: AppText.body(14, color: Colors.white70)),
+                  ),
                 ],
               ),
             ),
@@ -365,35 +274,112 @@ class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
   }
 }
 
-class _TimeTile extends StatelessWidget {
-  const _TimeTile({required this.icon, required this.label, required this.time, required this.color, required this.onTap});
-  final IconData icon;
-  final String label, time;
+class _FeatureRow extends StatelessWidget {
+  const _FeatureRow({required this.text, required this.gradient});
+  final String text;
+  final Gradient gradient;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(shape: BoxShape.circle, gradient: gradient),
+            child: const Icon(Icons.check_rounded, color: Colors.white, size: 16),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text, style: AppText.body(14.5, color: AppColors.textHi, weight: FontWeight.w700))),
+        ],
+      ),
+    );
+  }
+}
+
+class _GoalCard extends StatelessWidget {
+  const _GoalCard({required this.goal, required this.color, required this.onChanged});
+  final double goal;
   final Color color;
-  final VoidCallback onTap;
+  final ValueChanged<double> onChanged;
+
+  static const _min = 5.0;
+  static const _max = 10.0;
 
   @override
   Widget build(BuildContext context) {
     return GlassCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Icon(icon, color: color, size: 18),
+              AnimatedNumber(
+                value: goal,
+                decimals: 1,
+                duration: const Duration(milliseconds: 300),
+                style: AppText.display(40, weight: FontWeight.w500),
+              ),
               const SizedBox(width: 6),
-              Text(label, style: AppText.body(12.5, weight: FontWeight.w700)),
+              Text('hours of sleep', style: AppText.body(14)),
             ],
           ),
-          const SizedBox(height: 8),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-            child: Text(time, key: ValueKey(time), style: AppText.display(26)),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: color,
+              thumbColor: Colors.white,
+              inactiveTrackColor: Colors.white.withValues(alpha: 0.1),
+              overlayColor: color.withValues(alpha: 0.2),
+              trackHeight: 6,
+            ),
+            child: Slider(
+              value: goal.clamp(_min, _max).toDouble(),
+              min: _min,
+              max: _max,
+              divisions: 10,
+              label: '${goal.toStringAsFixed(1)} h',
+              onChanged: onChanged,
+            ),
           ),
-          Text('Tap to change', style: AppText.body(11, color: AppColors.textLow)),
+          Row(
+            children: [
+              Text('5h', style: AppText.body(11, color: AppColors.textLow)),
+              const Spacer(),
+              Text('Most adults need 7–9h', style: AppText.body(11, color: AppColors.textLow)),
+              const Spacer(),
+              Text('10h', style: AppText.body(11, color: AppColors.textLow)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Baby & Parent: NUVIA is not an infant monitor (see project boundaries).
+class _SafetyNote extends StatelessWidget {
+  const _SafetyNote({required this.color});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      borderColor: color.withValues(alpha: 0.4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.health_and_safety_rounded, color: color, size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'NUVIA does not monitor infants and never replaces safe-sleep guidance. '
+              'Babies should sleep on their back on a firm, flat surface with no pillows or toppers.',
+              style: AppText.body(12.5, color: AppColors.textHi, height: 1.5),
+            ),
+          ),
         ],
       ),
     );
