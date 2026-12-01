@@ -60,13 +60,16 @@ class GradientButton extends StatelessWidget {
                     height: 22,
                     child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
                   )
-                : Row(
+                : FittedBox(
                     key: const ValueKey('label'),
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (icon != null) ...[Icon(icon, color: Colors.white, size: 20), const SizedBox(width: 8)],
-                      Text(label, style: AppText.button),
-                    ],
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (icon != null) ...[Icon(icon, color: Colors.white, size: 20), const SizedBox(width: 8)],
+                        Text(label, style: AppText.button),
+                      ],
+                    ),
                   ),
           ),
         ),
@@ -95,12 +98,15 @@ class OutlineButtonX extends StatelessWidget {
           border: Border.all(color: c.withValues(alpha: 0.35)),
           color: c.withValues(alpha: 0.05),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[Icon(icon, color: c, size: 19), const SizedBox(width: 8)],
-            Text(label, style: AppText.button.copyWith(color: c)),
-          ],
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[Icon(icon, color: c, size: 19), const SizedBox(width: 8)],
+              Text(label, style: AppText.button.copyWith(color: c)),
+            ],
+          ),
         ),
       ),
     );
