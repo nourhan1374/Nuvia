@@ -29,6 +29,7 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
+    if (widget.nights.isEmpty) return const SizedBox.shrink();
     final count = widget.nights.length.clamp(0, 35);
     final shown = widget.nights.take(count).toList().reversed.toList(); // oldest first
     final first = shown.first.date;

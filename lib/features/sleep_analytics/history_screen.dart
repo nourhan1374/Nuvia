@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,7 +14,9 @@ import '../../core/widgets/motion.dart';
 import '../../core/widgets/score_ring.dart';
 import 'widgets/calendar_heatmap.dart';
 import 'widgets/export_sheet.dart';
+import 'widgets/fsr_night_card.dart';
 import 'widgets/hypnogram.dart';
+import 'widgets/sensor_trend_card.dart';
 import '../../core/widgets/night_charts.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
@@ -92,7 +96,8 @@ class _DayView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final nights = ref.watch(historyProvider);
-    final idx = ref.watch(selectedNightProvider);
+    if (nights.isEmpty) return const _EmptyHistory();
+    final idx = ref.watch(selectedNightProvider).clamp(0, nights.length - 1);
     final night = nights[idx];
 
     return SingleChildScrollView(
@@ -106,7 +111,7 @@ class _DayView extends ConsumerWidget {
               reverse: true,
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: 14,
+              itemCount: math.min(14, nights.length),
               itemBuilder: (context, i) => _DateChip(
                 night: nights[i],
                 selected: i == idx,
@@ -124,6 +129,36 @@ class _DayView extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EmptyHistory extends StatelessWidget {
+  const _EmptyHistory();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 130),
+      children: [
+        FadeSlideIn(
+          child: GlassCard(
+            child: Column(
+              children: [
+                const IconBubble(Icons.nights_stay_rounded, color: AppColors.lavender, size: 56),
+                const SizedBox(height: 14),
+                Text('No nights recorded yet', textAlign: TextAlign.center, style: AppText.display(18)),
+                const SizedBox(height: 6),
+                Text(
+                  'Sleep on your NUVIA mattress and your first report will appear here in the morning.',
+                  textAlign: TextAlign.center,
+                  style: AppText.body(12.5),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -336,13 +371,7 @@ class _NightReport extends StatelessWidget {
             ),
           ],
         )),
-        _section(8, 'FSR', AppColors.fsr, 'Bed', Row(
-          children: [
-            _MiniStat(icon: Icons.hotel_rounded, color: AppColors.fsr, value: '${night.timeInBedMin ~/ 60}h ${night.timeInBedMin % 60}m', label: 'In bed'),
-            _MiniStat(icon: Icons.directions_walk_rounded, color: AppColors.fsr, value: '${night.bedExits}', label: 'Bed exits'),
-            _MiniStat(icon: Icons.scale_rounded, color: AppColors.fsr, value: '${night.avgLoadKg.toStringAsFixed(1)} kg', label: 'Avg load'),
-          ],
-        )),
+        _section(8, 'FSR', AppColors.fsr, 'Bed', FsrNightCard(night: night)),
       ],
     );
   }
@@ -393,27 +422,6 @@ class _KV extends StatelessWidget {
   }
 }
 
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.icon, required this.color, required this.value, required this.label});
-  final IconData icon;
-  final Color color;
-  final String value, label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        children: [
-          IconBubble(icon, color: color, size: 36),
-          const SizedBox(height: 6),
-          Text(value, style: AppText.display(15)),
-          Text(label, style: AppText.body(10.5, color: AppColors.textLow)),
-        ],
-      ),
-    );
-  }
-}
-
 // ───────────────────────── Week / Month ─────────────────────────
 
 class _PeriodView extends ConsumerStatefulWidget {
@@ -433,11 +441,13 @@ class _PeriodViewState extends ConsumerState<_PeriodView> {
     final all = ref.watch(historyProvider);
     final days = widget.days;
     final current = all.take(days).toList();
+    if (current.isEmpty) return const _EmptyHistory();
     final previous = all.skip(days).take(days).toList();
     final chronological = current.reversed.toList();
 
     double avg(List<SleepNight> l, double Function(SleepNight) f) =>
         l.isEmpty ? 0 : l.map(f).reduce((a, b) => a + b) / l.length;
+    double? change(double now, double before) => previous.isEmpty ? null : now - before;
 
     final avgScore = avg(current, (n) => n.score.toDouble());
     final prevScore = avg(previous, (n) => n.score.toDouble());
@@ -448,7 +458,7 @@ class _PeriodViewState extends ConsumerState<_PeriodView> {
     final avgEff = avg(current, (n) => n.efficiency * 100);
     final prevEff = avg(previous, (n) => n.efficiency * 100);
     final best = current.reduce((a, b) => a.score >= b.score ? a : b);
-    final bedMinutes = current.map((n) => n.bedtime.hour * 60 + n.bedtime.minute).toList();
+    final bedMinutes = current.map((n) => (n.bedtime.hour * 60 + n.bedtime.minute - 720) % 1440).toList();
     final spread = bedMinutes.reduce((a, b) => a > b ? a : b) - bedMinutes.reduce((a, b) => a < b ? a : b);
 
     return SingleChildScrollView(
@@ -502,15 +512,20 @@ class _PeriodViewState extends ConsumerState<_PeriodView> {
           const SizedBox(height: 14),
           FadeSlideIn(
             delay: stagger(2),
+            child: SensorTrendCard(nights: chronological),
+          ),
+          const SizedBox(height: 14),
+          FadeSlideIn(
+            delay: stagger(3),
             child: Row(
               children: [
-                Expanded(child: _CompareTile(label: 'Avg score', value: avgScore.round().toString(), delta: avgScore - prevScore, unit: '')),
+                Expanded(child: _CompareTile(label: 'Avg score', value: avgScore.round().toString(), delta: change(avgScore, prevScore), unit: '')),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _CompareTile(
                     label: 'Avg sleep',
                     value: '${avgDur ~/ 60}h ${(avgDur % 60).round()}m',
-                    delta: avgDur - prevDur,
+                    delta: change(avgDur, prevDur),
                     unit: 'm',
                   ),
                 ),
@@ -519,16 +534,16 @@ class _PeriodViewState extends ConsumerState<_PeriodView> {
           ),
           const SizedBox(height: 12),
           FadeSlideIn(
-            delay: stagger(3),
+            delay: stagger(4),
             child: Row(
               children: [
-                Expanded(child: _CompareTile(label: 'Efficiency', value: '${avgEff.round()}%', delta: avgEff - prevEff, unit: '%')),
+                Expanded(child: _CompareTile(label: 'Efficiency', value: '${avgEff.round()}%', delta: change(avgEff, prevEff), unit: '%')),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _CompareTile(
                     label: 'Resting HR',
                     value: '${avgHr.round()} bpm',
-                    delta: avgHr - prevHr,
+                    delta: change(avgHr, prevHr),
                     unit: '',
                     lowerIsBetter: true,
                   ),
@@ -538,7 +553,7 @@ class _PeriodViewState extends ConsumerState<_PeriodView> {
           ),
           const SizedBox(height: 14),
           FadeSlideIn(
-            delay: stagger(4),
+            delay: stagger(5),
             child: GlassCard(
               gradient: LinearGradient(
                 colors: [AppColors.teal.withValues(alpha: 0.18), AppColors.violet.withValues(alpha: 0.08)],
@@ -566,7 +581,7 @@ class _PeriodViewState extends ConsumerState<_PeriodView> {
           ),
           const SizedBox(height: 14),
           FadeSlideIn(
-            delay: stagger(5),
+            delay: stagger(6),
             child: GlassCard(
               child: Row(
                 children: [
@@ -598,14 +613,15 @@ class _PeriodViewState extends ConsumerState<_PeriodView> {
 class _CompareTile extends StatelessWidget {
   const _CompareTile({required this.label, required this.value, required this.delta, required this.unit, this.lowerIsBetter = false});
   final String label, value, unit;
-  final double delta;
+  final double? delta;
   final bool lowerIsBetter;
 
   @override
   Widget build(BuildContext context) {
-    final up = delta >= 0;
+    final d = delta;
+    final up = (d ?? 0) >= 0;
     final good = lowerIsBetter ? !up : up;
-    final color = delta.abs() < 0.5 ? AppColors.textLow : (good ? AppColors.mint : AppColors.coral);
+    final color = d == null || d.abs() < 0.5 ? AppColors.textLow : (good ? AppColors.mint : AppColors.coral);
     return GlassCard(
       padding: const EdgeInsets.all(14),
       radius: 20,
@@ -618,15 +634,17 @@ class _CompareTile extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: [
-              AnimatedRotation(
-                turns: up ? 0 : 0.5,
-                duration: const Duration(milliseconds: 400),
-                child: Icon(Icons.arrow_upward_rounded, size: 14, color: color),
-              ),
-              const SizedBox(width: 3),
+              if (d != null) ...[
+                AnimatedRotation(
+                  turns: up ? 0 : 0.5,
+                  duration: const Duration(milliseconds: 400),
+                  child: Icon(Icons.arrow_upward_rounded, size: 14, color: color),
+                ),
+                const SizedBox(width: 3),
+              ],
               Flexible(
                 child: Text(
-                  '${delta.abs().toStringAsFixed(delta.abs() < 10 ? 1 : 0)}$unit vs before',
+                  d == null ? 'No earlier data' : '${d.abs().toStringAsFixed(d.abs() < 10 ? 1 : 0)}$unit vs before',
                   overflow: TextOverflow.ellipsis,
                   style: AppText.body(11.5, color: color, weight: FontWeight.w700),
                 ),
