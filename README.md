@@ -24,9 +24,32 @@ flutter run          # or press F5 in VS Code
 ```
 
 Flutter 3.27+ is required. Fonts download on first launch, so the device needs
-internet. There is no demo account: tap **Create account** and register with a
-Gmail address. Accounts are static (kept in memory), so after a full app restart
-you create the account again until the backend is connected.
+internet. There is no demo account: tap **Create account** and register with
+any email address. Accounts are static (kept in memory), so after a full app
+restart you create the account again until the backend is connected.
+
+## Account types
+
+On the first sign-up step pick **I sleep on NUVIA** or **I'm a doctor**.
+
+| | User (sleeper) | Doctor |
+|---|---|---|
+| Sign-up | email + password → profile → mode → height/weight + consent | email + password only (one screen) |
+| Lands on | Home (or mattress pairing after sign-up) | Doctor dashboard |
+| Own sleep data | yes | **no** — only what patients share |
+| Modes | picks one at sign-up (any except Doctor); locked afterwards — Profile shows it read-only and `AuthService.setMode` refuses a switch | Doctor only (can't switch) |
+| Mattresses | pairs as many as needed | none |
+
+The rules are enforced in three places: `guardRoute` in
+`core/navigation/app_router.dart` (which screens a role may open),
+`AuthService.setMode` (which modes it may switch to) and the screens themselves.
+The backend must check the same rules.
+
+- Password fields block copy, cut and paste.
+- The phone field accepts digits only; the country code of the chosen
+  nationality is shown as a fixed prefix and added when saving.
+- Devices and the active mode are saved per account, so two people signing
+  in on one phone don't see each other's data.
 
 ## Screens
 
@@ -44,6 +67,7 @@ you create the account again until the backend is connected.
   recommendations, plan, journal, and alerts with per-sensor evidence.
 - **Setup** (no radar): enter the mattress code → Wi-Fi → live self-test of
   all 5 sensors → done.
+- **Doctor dashboard**: overview, patients and alerts. No "my sleep" button.
 
 ## Module ownership
 

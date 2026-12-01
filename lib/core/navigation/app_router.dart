@@ -22,11 +22,14 @@ import '../../features/user_management/onboarding_screen.dart';
 import '../../features/user_management/profile_screen.dart';
 import '../../features/user_management/register_screen.dart';
 import '../../features/user_management/splash_screen.dart';
+import '../api/providers.dart';
+import '../models/user_profile.dart';
 import 'main_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/splash',
+    redirect: (context, state) => guardRoute(ref.read(userProvider), state.matchedLocation),
     routes: [
       // ── Module 1 (full-screen flows)
       GoRoute(path: '/splash', pageBuilder: (c, s) => _fade(s, const SplashScreen())),
@@ -34,7 +37,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', pageBuilder: (c, s) => _fade(s, const LoginScreen())),
       GoRoute(path: '/register', pageBuilder: (c, s) => _slideUp(s, const RegisterScreen())),
       GoRoute(path: '/forgot', pageBuilder: (c, s) => _slideUp(s, const ForgotPasswordScreen())),
-      GoRoute(path: '/pair', pageBuilder: (c, s) => _slideUp(s, const DeviceSetupScreen())),
+      GoRoute(
+        path: '/pair', // ?serial=… re-runs setup for an already-paired mattress
+        pageBuilder: (c, s) => _slideUp(s, DeviceSetupScreen(serial: s.uri.queryParameters['serial'])),
+      ),
       GoRoute(path: '/profile', pageBuilder: (c, s) => _slideUp(s, const ProfileScreen())),
 
       // ── Doctor mode (full-screen dashboard, no patient bottom bar)
@@ -103,6 +109,29 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// Who may open which screen (front-end guard; the API must check the same).
+///
+/// * Signed out → only splash, onboarding, login, register, forgot password.
+/// * Doctor     → only the doctor dashboard, patient histories and profile.
+///                Never Home/Live/History/Modes/AI, own alerts or pairing:
+///                a doctor account has no sleep data of its own.
+/// * User       → everything except the doctor area and Doctor mode.
+String? guardRoute(UserProfile user, String location) {
+  const public = ['/splash', '/onboarding', '/login', '/register', '/forgot'];
+  bool under(String p) => location == p || location.startsWith('$p/');
+
+  if (public.any(under)) return null;
+  if (user.email.isEmpty) return '/login';
+
+  if (user.isDoctor) {
+    const allowed = ['/doctor', '/profile'];
+    return allowed.any(under) ? null : '/doctor';
+  }
+  if (under('/doctor') || under('/hub/$kDoctorModeId')) return '/home';
+  if (under('/modes/$kDoctorModeId')) return '/modes';
+  return null;
+}
 
 CustomTransitionPage<void> _fade(GoRouterState s, Widget child) => CustomTransitionPage<void>(
       key: s.pageKey,

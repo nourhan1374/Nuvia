@@ -27,8 +27,9 @@ class RegisterScreen extends ConsumerStatefulWidget {
 }
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
-  // 1 account · 2 profile · 3 mode · 4 body + consent (doctors: consent only)
-  static const _stepCount = 4;
+  // Users:   1 account · 2 profile · 3 mode · 4 body + consent
+  // Doctors: 1 account (email + password) — the account is created right there.
+  int get _stepCount => _isDoctor ? 1 : 4;
 
   final _pc = PageController();
   final _accountForm = GlobalKey<FormState>();
@@ -48,11 +49,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   int _weight = 62;
   DateTime? _birthDate;
   String? _modeId;
+  UserRole _role = UserRole.user;
   bool _consent = false;
   bool _loading = false;
 
-  /// Doctors don't enter body measurements, sleep or heart-rate data.
-  bool get _isDoctor => _modeId == 'doctor';
+  /// Doctors only give an email and a password: no profile, mode, body
+  /// measurements, sleep or heart-rate data.
+  bool get _isDoctor => _role == UserRole.doctor;
 
   /// Set when the service says this email is already registered.
   String? _takenEmail;
@@ -83,6 +86,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (ref.read(authServiceProvider).emailExists(_email.text)) {
       _takenEmail = _email.text.trim().toLowerCase();
       _accountForm.currentState?.validate(); // shows the "already exists" error
+      return;
+    }
+    if (_isDoctor) {
+      _create(); // doctors only need an email and a password
       return;
     }
     _goTo(1);
@@ -119,30 +126,30 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       selected: _nationality.text.isEmpty ? null : _nationality.text,
     );
     if (picked != null && mounted) {
-      setState(() {
-        setTextAtEnd(_phone, applyDialCode(_phone.text, _nationality.text, picked));
-        _nationality.text = picked;
-      });
+      // The country code shows as a fixed prefix; the field itself holds digits only.
+      setState(() => _nationality.text = picked);
     }
   }
 
   Future<void> _create() async {
     if (_loading) return; // ignore double taps
-    if (!_consent) {
+    if (!_isDoctor && !_consent) {
       showNuviaSnack(context, 'Please accept the data consent to continue', icon: Icons.info_rounded);
       return;
     }
     setState(() => _loading = true);
-    final profile = UserProfile(
-      firstName: _first.text.trim(),
-      lastName: _last.text.trim(),
-      email: _email.text.trim(),
-      birthDate: _birthDate,
-      nationality: _nationality.text.trim(),
-      phone: normalizePhoneFor(_phone.text, _nationality.text.trim()),
-      heightCm: _isDoctor ? UserProfile.empty.heightCm : _height,
-      weightKg: _isDoctor ? UserProfile.empty.weightKg : _weight,
-    );
+    final profile = _isDoctor
+        ? UserProfile.empty.copyWith(email: _email.text.trim(), role: UserRole.doctor)
+        : UserProfile(
+            firstName: _first.text.trim(),
+            lastName: _last.text.trim(),
+            email: _email.text.trim(),
+            birthDate: _birthDate,
+            nationality: _nationality.text.trim(),
+            phone: buildPhone(_phone.text, _nationality.text.trim()),
+            heightCm: _height,
+            weightKg: _weight,
+          );
     final result = await ref.read(authServiceProvider).register(
           email: _email.text,
           password: _password.text,
@@ -156,16 +163,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       showNuviaSnack(context, result.error!, icon: Icons.error_rounded);
       return;
     }
-    // Apply the mode picked during sign-up.
-    final mode = ref.read(modesProvider).firstWhere((m) => m.id == _modeId);
-    ref.read(activeModeIdProvider.notifier).state = mode.id;
-    ref.read(sleepGoalProvider.notifier).state = mode.defaultGoalHours;
-    if (mode.id == 'doctor') {
-      // Doctors have no mattress to pair: straight to their dashboard.
-      showNuviaSnack(context, 'Account created. Welcome, Dr. ${profile.lastName}!');
+    if (_isDoctor) {
+      // Doctors have no mattress and no sleep of their own: straight to their dashboard.
+      showNuviaSnack(context, 'Doctor account created. Welcome!');
       context.go('/doctor');
       return;
     }
+    // Apply the mode picked during sign-up.
+    final mode = ref.read(userModesProvider).firstWhere((m) => m.id == _modeId);
+    ref.read(authServiceProvider).setMode(mode.id, goalHours: mode.defaultGoalHours);
     showNuviaSnack(context, 'Account created. Welcome, ${profile.firstName}!');
     context.go('/pair');
   }
@@ -221,7 +227,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 child: PageView(
                   controller: _pc,
                   physics: const NeverScrollableScrollPhysics(),
-                  children: [_accountStep(), _profileStep(), _modeStep(), _bodyStep()],
+                  children: _isDoctor
+                      ? [_accountStep()]
+                      : [_accountStep(), _profileStep(), _modeStep(), _bodyStep()],
                 ),
               ),
             ],
@@ -248,9 +256,36 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 delay: stagger(1),
                 child: Text('Enter your email address and create a strong password.', style: AppText.body(15)),
               ),
-              const SizedBox(height: 26),
+              const SizedBox(height: 22),
               FadeSlideIn(
                 delay: stagger(2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _RoleCard(
+                        icon: Icons.bedtime_rounded,
+                        title: 'I sleep on NUVIA',
+                        subtitle: 'Track my own sleep',
+                        selected: !_isDoctor,
+                        onTap: () => setState(() => _role = UserRole.user),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _RoleCard(
+                        icon: Icons.medical_services_rounded,
+                        title: 'I\'m a doctor',
+                        subtitle: 'Follow my patients',
+                        selected: _isDoctor,
+                        onTap: () => setState(() => _role = UserRole.doctor),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              FadeSlideIn(
+                delay: stagger(3),
                 child: GlassCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,8 +293,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       NuviaTextField(
                         controller: _email,
                         label: 'Email address',
-                        hint: 'yourname@gmail.com',
-                        helper: 'Must end with @gmail.com',
+                        hint: 'name@example.com',
                         icon: Icons.alternate_email_rounded,
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
@@ -306,7 +340,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              GradientButton(label: 'Continue', icon: Icons.arrow_forward_rounded, onPressed: _continueFromAccount),
+              GradientButton(
+                label: _isDoctor ? 'Create doctor account' : 'Continue',
+                icon: _isDoctor ? null : Icons.arrow_forward_rounded,
+                loading: _isDoctor && _loading,
+                onPressed: _continueFromAccount,
+              ),
+              if (_isDoctor) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'By creating a doctor account you agree to keep shared patient data confidential. '
+                  'NUVIA is not a medical device.',
+                  textAlign: TextAlign.center,
+                  style: AppText.body(12, color: AppColors.textLow, height: 1.45),
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -392,17 +440,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       controller: _phone,
                       label: 'Phone number',
                       icon: Icons.phone_rounded,
-                      keyboardType: TextInputType.phone,
+                      keyboardType: TextInputType.number,
                       textDirection: TextDirection.ltr,
-                      hint: 'Starts with your country code',
+                      prefixText: dialPrefixFor(_nationality.text),
+                      hint: _nationality.text.isEmpty ? 'Pick your nationality first' : 'Numbers only, e.g. 1012345678',
                       textInputAction: TextInputAction.done,
                       autofillHints: const [AutofillHints.telephoneNumber],
                       inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s\-()]')),
-                        LengthLimitingTextInputFormatter(20),
+                        FilteringTextInputFormatter.digitsOnly, // numbers only
+                        LengthLimitingTextInputFormatter(14),
                       ],
                       onSubmitted: (_) => _continueFromProfile(),
-                      validator: validatePhone,
+                      validator: validatePhoneDigits,
                     ),
                   ],
                 ),
@@ -418,7 +467,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   // ───────────── Step 3 · choose a mode ─────────────
   Widget _modeStep() {
-    final modes = ref.watch(modesProvider);
+    final modes = ref.watch(userModesProvider); // Doctor mode is for doctor accounts only
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -443,76 +492,110 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     );
   }
 
-  // ───────────── Step 4 · body measurements + consent ─────────────
+  // ───────────── Step 4 · body measurements + consent (users) ─────────────
   Widget _bodyStep() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(_isDoctor ? 'Almost done' : 'Body measurements', style: AppText.display(28)),
+          Text('Body measurements', style: AppText.display(28)),
           const SizedBox(height: 6),
-          Text(
-            _isDoctor
-                ? 'Doctor accounts need no body, sleep or heart-rate details. Just confirm below.'
-                : 'These help NUVIA personalise your baseline and estimates.',
-            style: AppText.body(15),
-          ),
+          Text('These help NUVIA personalise your baseline and estimates.', style: AppText.body(15)),
           const SizedBox(height: 24),
-          if (!_isDoctor) ...[
-            _Stepper(label: 'Height', unit: 'cm', value: _height, min: 80, max: 220, icon: Icons.height_rounded, color: AppColors.teal, onChanged: (v) => setState(() => _height = v)),
-            const SizedBox(height: 12),
-            _Stepper(label: 'Weight', unit: 'kg', value: _weight, min: 15, max: 200, icon: Icons.monitor_weight_rounded, color: AppColors.lavender, onChanged: (v) => setState(() => _weight = v)),
-          ] else
-            GlassCard(
-              child: Row(
-                children: [
-                  const IconBubble(Icons.medical_services_rounded, color: AppColors.teal),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text('You will only see what each patient chooses to share with you.',
-                        style: AppText.body(13.5, height: 1.45)),
-                  ),
-                ],
-              ),
-            ),
+          _Stepper(label: 'Height', unit: 'cm', value: _height, min: 80, max: 220, icon: Icons.height_rounded, color: AppColors.teal, onChanged: (v) => setState(() => _height = v)),
+          const SizedBox(height: 12),
+          _Stepper(label: 'Weight', unit: 'kg', value: _weight, min: 15, max: 200, icon: Icons.monitor_weight_rounded, color: AppColors.lavender, onChanged: (v) => setState(() => _weight = v)),
           const SizedBox(height: 18),
-          Pressable(
-            onTap: () => setState(() => _consent = !_consent),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    gradient: _consent ? AppColors.aurora : null,
-                    border: Border.all(color: _consent ? Colors.transparent : AppColors.textLow),
-                  ),
-                  child: AnimatedScale(
-                    scale: _consent ? 1 : 0,
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOutBack,
-                    child: const Icon(Icons.check_rounded, size: 16, color: Colors.white),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    _isDoctor
-                        ? 'I agree to handle shared patient data confidentially. NUVIA is not a medical device.'
-                        : 'I agree that NUVIA may process my sleep and sensor data to provide estimates and insights. '
-                            'NUVIA is not a medical device.',
-                    style: AppText.body(13, height: 1.45),
-                  ),
-                ),
-              ],
-            ),
+          _consentRow(
+            'I agree that NUVIA may process my sleep and sensor data to provide estimates and insights. '
+            'NUVIA is not a medical device.',
           ),
           const SizedBox(height: 26),
           GradientButton(label: 'Create account', loading: _loading, onPressed: _create),
+        ],
+      ),
+    );
+  }
+
+  Widget _consentRow(String text) {
+    return Pressable(
+      onTap: () => setState(() => _consent = !_consent),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              gradient: _consent ? AppColors.aurora : null,
+              border: Border.all(color: _consent ? Colors.transparent : AppColors.textLow),
+            ),
+            child: AnimatedScale(
+              scale: _consent ? 1 : 0,
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutBack,
+              child: const Icon(Icons.check_rounded, size: 16, color: Colors.white),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text, style: AppText.body(13, height: 1.45))),
+        ],
+      ),
+    );
+  }
+}
+
+/// "I sleep on NUVIA" / "I'm a doctor" choice on the first sign-up step.
+class _RoleCard extends StatelessWidget {
+  const _RoleCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      radius: 20,
+      borderColor: selected ? AppColors.lavender : null,
+      glow: selected ? AppColors.violet : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: selected ? AppColors.teal : AppColors.textLow, size: 22),
+              const Spacer(),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: selected ? AppColors.aurora : null,
+                  border: Border.all(color: selected ? Colors.transparent : AppColors.textLow),
+                ),
+                child: selected ? const Icon(Icons.check_rounded, size: 12, color: Colors.white) : null,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(title, style: AppText.body(14, color: AppColors.textHi, weight: FontWeight.w800)),
+          const SizedBox(height: 2),
+          Text(subtitle, style: AppText.body(11.5)),
         ],
       ),
     );

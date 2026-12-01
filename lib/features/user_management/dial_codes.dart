@@ -132,6 +132,31 @@ String normalizePhoneFor(String raw, String? nationality) {
   return n;
 }
 
+/// "+20 " for Egyptian, null when the nationality has no code. Shown as a
+/// fixed prefix in front of the phone field, which only accepts digits.
+String? dialPrefixFor(String? nationality) {
+  final code = dialCodeFor(nationality);
+  return code == null ? null : '$code ';
+}
+
+/// Full number to store: country code + the digits typed, without the local
+/// leading 0 ("Egyptian", "01012345678" -> "+201012345678").
+String buildPhone(String digits, String? nationality) {
+  final d = digits.replaceAll(RegExp(r'[^0-9]'), '');
+  final code = dialCodeFor(nationality);
+  if (code == null) return d;
+  return code + (d.startsWith('0') ? d.substring(1) : d);
+}
+
+/// The digits after the country code, for editing a stored number again
+/// ("+201012345678", "Egyptian" -> "1012345678").
+String localPhone(String stored, String? nationality) {
+  final code = dialCodeFor(nationality);
+  var s = stored.trim();
+  if (code != null && s.startsWith(code)) s = s.substring(code.length);
+  return s.replaceAll(RegExp(r'[^0-9]'), '');
+}
+
 /// Sets [c] to [text] with the cursor at the end.
 void setTextAtEnd(TextEditingController c, String text) {
   c.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));

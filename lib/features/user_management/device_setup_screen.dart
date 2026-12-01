@@ -19,8 +19,13 @@ import 'auth_validators.dart';
 
 /// Member 1 · Mattress setup: connect to the ESP32, send Wi-Fi credentials,
 /// then run a live self-test of all five sensors.
+///
+/// Opened with [serial] (from a device's menu) it re-runs setup for that
+/// mattress: the code is filled in for you.
 class DeviceSetupScreen extends ConsumerStatefulWidget {
-  const DeviceSetupScreen({super.key});
+  const DeviceSetupScreen({super.key, this.serial});
+
+  final String? serial;
 
   @override
   ConsumerState<DeviceSetupScreen> createState() => _DeviceSetupScreenState();
@@ -36,6 +41,12 @@ class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
   bool _connecting = false;
   int _tested = 0;
   final List<Timer> _timers = [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.serial != null) _serial.text = widget.serial!;
+  }
 
   static const _results = [
     'Z-axis 1.002 g · noise 25 µg/√Hz',
@@ -92,13 +103,14 @@ class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
 
   void _finish() {
     final devices = ref.read(devicesProvider);
-    if (!devices.any((d) => d.serial == _serial.text.trim())) {
+    final serial = _serial.text.trim();
+    if (!devices.any((d) => d.serial.toLowerCase() == serial.toLowerCase())) {
       ref.read(devicesProvider.notifier).state = [
         ...devices,
         PairedDevice(
-          id: 'd${devices.length + 1}',
-          name: 'NUVIA Mattress',
-          serial: _serial.text.trim(),
+          id: 'd${DateTime.now().microsecondsSinceEpoch}',
+          name: devices.isEmpty ? 'NUVIA Mattress' : 'NUVIA Mattress ${devices.length + 1}',
+          serial: serial,
           firmware: 'v1.4.2',
           signal: 0.9,
           online: true,

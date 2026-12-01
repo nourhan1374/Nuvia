@@ -47,8 +47,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       showNuviaSnack(context, result.error!, icon: Icons.error_rounded);
       return;
     }
-    // Doctor mode users land on their dashboard, everyone else on Home.
-    context.go(ref.read(activeModeIdProvider) == 'doctor' ? '/doctor' : '/home');
+    // Doctor accounts open their own dashboard; everyone else lands on Home.
+    context.go(ref.read(userProvider).isDoctor ? '/doctor' : '/home');
   }
 
   @override
