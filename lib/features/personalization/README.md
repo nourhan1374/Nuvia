@@ -6,7 +6,7 @@ Sleep program, schedule, nightly routine and the 10 personalization modes.
 
 | Route | Screen | What it does |
 |---|---|---|
-| `/modes` (tab) | `modes_screen.dart` | Active mode, suggestion, this week (calendar + "keeping to plan"), schedule editor, tonight's routine, and a gallery of every mode |
+| `/modes` (tab) | `modes_screen.dart` | Active mode, suggestion, this week (calendar + "keeping to plan"), schedule editor and tonight's routine |
 | `/modes/:id` | `mode_detail_screen.dart` | Preview one mode: what changes, goal, schedule, mode settings, people & permissions; **Activate** / **Save changes** |
 | `/hub/:id` | `hub/mode_hub_screen.dart` | The mode's own themed space (stats, stories, games, tips) |
 
