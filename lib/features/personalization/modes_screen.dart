@@ -10,7 +10,7 @@ import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/motion.dart';
 import 'state/personalization_providers.dart';
 import 'widgets/active_mode_card.dart';
-import 'widgets/mode_gallery.dart';
+import 'widgets/mode_suggestion_card.dart';
 import 'widgets/routine_card.dart';
 import 'widgets/schedule_editor.dart';
 import 'widgets/schedule_insight_card.dart';
@@ -18,7 +18,7 @@ import 'widgets/sleep_calendar.dart';
 
 /// Modes tab (Module 4): the user's sleep program.
 ///
-/// Active mode → this week → schedule & routine → every mode to explore.
+/// Active mode → this week → schedule & routine.
 class ModesScreen extends ConsumerWidget {
   const ModesScreen({super.key});
 
@@ -97,8 +97,6 @@ class ModesScreen extends ConsumerWidget {
               ),
               const SectionHeader("Tonight's routine"),
               const RoutineCard(),
-              const SectionHeader('Explore modes'),
-              const ModeGallery(),
               const SizedBox(height: 18),
               Text(
                 'Your mode changes what you see, your goals and who can view your data. '
