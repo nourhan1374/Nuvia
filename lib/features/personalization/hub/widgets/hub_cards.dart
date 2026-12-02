@@ -12,7 +12,7 @@ import 'hub_item_sheet.dart';
 // Building blocks of a mode space (see ModeHubScreen).
 
 class HubStatTile extends StatelessWidget {
-  const HubStatTile(this.icon, this.label, this.value, this.color);
+  const HubStatTile(this.icon, this.label, this.value, this.color, {super.key});
   final IconData icon;
   final String label, value;
   final Color color;
@@ -36,7 +36,7 @@ class HubStatTile extends StatelessWidget {
 }
 
 class HubCarouselCard extends StatelessWidget {
-  const HubCarouselCard({required this.item, required this.mode});
+  const HubCarouselCard({super.key, required this.item, required this.mode});
   final HubItem item;
   final SleepMode mode;
 
@@ -85,7 +85,7 @@ class HubCarouselCard extends StatelessWidget {
 }
 
 class HubListTile extends StatelessWidget {
-  const HubListTile({required this.item, required this.mode});
+  const HubListTile({super.key, required this.item, required this.mode});
   final HubItem item;
   final SleepMode mode;
 
@@ -130,7 +130,7 @@ class HubListTile extends StatelessWidget {
 }
 
 class HubPickCard extends StatelessWidget {
-  const HubPickCard({required this.item, required this.mode});
+  const HubPickCard({super.key, required this.item, required this.mode});
   final HubItem item;
   final SleepMode mode;
 

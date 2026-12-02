@@ -60,14 +60,19 @@ class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
   }
 
   Future<void> _activate() async {
+    if (_saving) return; // ignore repeated taps while saving
     final wasActive = ref.read(activeModeIdProvider) == _mode.id;
     setState(() => _saving = true);
     // Stand-in for the backend call that will store the preferences.
     await Future<void>.delayed(const Duration(milliseconds: 700));
     if (!mounted) return;
 
-    ref.read(personalizationControllerProvider).activate(_mode, prefs: _prefs, schedule: _schedule);
+    final ok = ref.read(personalizationControllerProvider).activate(_mode, prefs: _prefs, schedule: _schedule);
     setState(() => _saving = false);
+    if (!ok) {
+      showNuviaSnack(context, "${_mode.name} mode isn't available for this account", icon: Icons.error_rounded);
+      return;
+    }
 
     if (wasActive) {
       showNuviaSnack(context, '${_mode.name} settings saved');
@@ -230,10 +235,10 @@ class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
               ),
             ),
             if (isActive)
-              Positioned(
+              const Positioned(
                 right: 16,
                 top: 16,
-                child: const ChipTag('Active', color: AppColors.mint, icon: Icons.check_circle_rounded),
+                child: ChipTag('Active', color: AppColors.mint, icon: Icons.check_circle_rounded),
               ),
             Center(
               child: Column(

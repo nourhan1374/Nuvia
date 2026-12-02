@@ -21,10 +21,6 @@ class _Account {
   List<PairedDevice> devices = const [];
   String modeId = 'standard';
   double goalHours = 8;
-
-  /// Set when the user picks their mode during sign-up. From then on the mode
-  /// can't be switched (its goal and schedule can still be edited).
-  bool modeChosen = false;
 }
 
 /// STATIC (front-end only) authentication.
@@ -82,18 +78,18 @@ class AuthService {
     _ref.read(userProvider.notifier).state = safe;
   }
 
-  /// Sets the sleep mode. Users choose it ONCE, during sign-up; after that only
-  /// the same mode is accepted (e.g. saving a new goal). Doctors stay in Doctor
-  /// mode and users can never switch into it.
+  /// Sets the sleep mode and saves it to the signed-in account. Users pick it
+  /// at sign-up and can switch to any other user mode later (Profile, Modes
+  /// tab, a mode's space). Doctors stay in Doctor mode and users can never
+  /// switch into it. Only the mode and its goal change: profile, devices and
+  /// sleep history are untouched.
   bool setMode(String modeId, {double? goalHours}) {
     final user = _ref.read(userProvider);
     if (!canUseMode(user, modeId)) return false;
     final account = _accounts[_key(user.email)];
     if (account != null && !user.isDoctor) {
-      if (account.modeChosen && modeId != _ref.read(activeModeIdProvider)) return false;
-      account
-        ..modeChosen = true
-        ..modeId = modeId;
+      account.modeId = modeId;
+      if (goalHours != null) account.goalHours = goalHours;
     }
     _ref.read(activeModeIdProvider.notifier).state = modeId;
     if (goalHours != null) _ref.read(sleepGoalProvider.notifier).state = goalHours;

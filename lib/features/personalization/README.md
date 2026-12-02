@@ -7,10 +7,11 @@ Sleep program, schedule, nightly routine and the 10 personalization modes.
 | Route | Screen | What it does |
 |---|---|---|
 | `/modes` (tab) | `modes_screen.dart` | Active mode, suggestion, this week (calendar + "keeping to plan"), schedule editor and tonight's routine |
+| `/modes/change` | `change_mode_screen.dart` | Switch to another mode after sign-up (opened from Profile, the Modes tab and "Change mode" in a mode space). Confirms, then saves through `PersonalizationController.switchTo` |
 | `/modes/:id` | `mode_detail_screen.dart` | Preview one mode: what changes, goal, schedule, mode settings, people & permissions; **Activate** / **Save changes** |
 | `/hub/:id` | `hub/mode_hub_screen.dart` | The mode's own themed space (stats, stories, games, tips) |
 
-The router (`core/navigation/app_router.dart`) imports these three files.
+The router (`core/navigation/app_router.dart`) imports these four files.
 Keep them at these paths.
 
 ## Folder structure
@@ -18,6 +19,7 @@ Keep them at these paths.
 ```
 personalization/
 ├── modes_screen.dart          # Modes tab
+├── change_mode_screen.dart    # Pick a different mode
 ├── mode_detail_screen.dart    # One mode's settings
 ├── hub/                       # Mode spaces
 │   ├── mode_hub_screen.dart
@@ -51,7 +53,7 @@ State that only this module uses is in `state/personalization_providers.dart`:
 | `scheduleInsightProvider` | Last 7 nights compared with the plan |
 | `modeSuggestionProvider` | A mode that may fit better (age or daytime sleep) |
 | `careContactsProvider` | People linked to Elderly, Baby & Parent and Caretaker modes |
-| `personalizationControllerProvider` | `activate`, `switchTo`, `setSchedule`. Use these instead of writing the shared providers directly |
+| `personalizationControllerProvider` | `activate`, `switchTo`, `setSchedule`. Use these instead of writing the shared providers directly. Mode changes go through `AuthService.setMode`, so they are saved on the signed-in account and the Doctor rule applies |
 
 ## Connecting the backend
 
@@ -74,4 +76,7 @@ mode suggestions, per-mode preferences, routine times and care contacts.
 
 - Care modes never share data until the invited person accepts.
 - Suggestions only open a mode; the user always chooses to activate it.
+- Switching modes changes only the active mode and its goal. Sleep history,
+  devices, profile, schedule, routine, care contacts and each mode's saved
+  settings are kept.
 - Baby & Parent shows a safe-sleep note. NUVIA does not monitor infants.

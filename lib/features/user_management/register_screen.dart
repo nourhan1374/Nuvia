@@ -4,12 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/providers.dart';
-import '../../core/models/sleep_mode.dart';
 import '../../core/models/user_profile.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/glass_card.dart';
+import '../../core/widgets/mode_tile.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/starfield_background.dart';
 import 'auth_service.dart';
@@ -468,27 +468,37 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   // ───────────── Step 3 · choose a mode ─────────────
   Widget _modeStep() {
     final modes = ref.watch(userModesProvider); // Doctor mode is for doctor accounts only
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Choose your mode', style: AppText.display(28)),
-          const SizedBox(height: 6),
-          Text('Pick the program that fits your life. You can change it any time.', style: AppText.body(15)),
-          const SizedBox(height: 22),
-          for (final m in modes) ...[
-            _ModeTile(
-              mode: m,
-              selected: m.id == _modeId,
-              onTap: () => setState(() => _modeId = m.id),
+    // Nine modes don't fit on a phone, so the list scrolls and Continue stays
+    // pinned below it (it used to sit after the last mode, off-screen).
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Choose your mode', style: AppText.display(28)),
+                const SizedBox(height: 6),
+                Text('Pick the program that fits your life. You can change it any time.', style: AppText.body(15)),
+                const SizedBox(height: 22),
+                for (final m in modes) ...[
+                  ModeTile(
+                    mode: m,
+                    selected: m.id == _modeId,
+                    onTap: () => setState(() => _modeId = m.id),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ],
             ),
-            const SizedBox(height: 10),
-          ],
-          const SizedBox(height: 14),
-          GradientButton(label: 'Continue', icon: Icons.arrow_forward_rounded, onPressed: _continueFromMode),
-        ],
-      ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+          child: GradientButton(label: 'Continue', icon: Icons.arrow_forward_rounded, onPressed: _continueFromMode),
+        ),
+      ],
     );
   }
 
@@ -596,63 +606,6 @@ class _RoleCard extends StatelessWidget {
           Text(title, style: AppText.body(14, color: AppColors.textHi, weight: FontWeight.w800)),
           const SizedBox(height: 2),
           Text(subtitle, style: AppText.body(11.5)),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModeTile extends StatelessWidget {
-  const _ModeTile({required this.mode, required this.selected, required this.onTap});
-
-  final SleepMode mode;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GlassCard(
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      radius: 22,
-      borderColor: selected ? mode.colors.first.withValues(alpha: 0.9) : null,
-      glow: selected ? mode.colors.first : null,
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(shape: BoxShape.circle, gradient: mode.gradient),
-            child: Icon(mode.icon, color: Colors.white, size: 22),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(mode.name, style: AppText.display(16)),
-                const SizedBox(height: 2),
-                Text(mode.tagline, style: AppText.body(12, height: 1.35)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: selected ? AppColors.aurora : null,
-              border: Border.all(color: selected ? Colors.transparent : AppColors.textLow),
-            ),
-            child: AnimatedScale(
-              scale: selected ? 1 : 0,
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOutBack,
-              child: const Icon(Icons.check_rounded, size: 16, color: Colors.white),
-            ),
-          ),
         ],
       ),
     );

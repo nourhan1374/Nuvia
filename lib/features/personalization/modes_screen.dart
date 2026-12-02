@@ -76,6 +76,12 @@ class ModesScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              _QuickAction(
+                icon: Icons.swap_horiz_rounded,
+                label: 'Change mode',
+                color: AppColors.sky,
+                onTap: () => context.push('/modes/change'),
+              ),
               const ModeSuggestionCard(),
               const SectionHeader('This week'),
               FadeSlideIn(delay: stagger(3), child: const SleepCalendar()),

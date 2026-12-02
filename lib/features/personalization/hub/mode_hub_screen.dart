@@ -154,7 +154,7 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
               right: 16,
               top: 14,
               child: Pressable(
-                onTap: () => context.go('/modes'),
+                onTap: () => context.push('/modes/change'),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(

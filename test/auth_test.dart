@@ -225,7 +225,7 @@ void main() {
       expect(container.read(activeModeIdProvider), kDoctorModeId);
     });
 
-    test('users pick a mode once at sign-up, then it is locked', () async {
+    test('users can switch mode after sign-up, never into Doctor; it stays with the account', () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final auth = container.read(authServiceProvider);
@@ -233,15 +233,17 @@ void main() {
 
       expect(auth.setMode(kDoctorModeId), isFalse); // never doctor
       expect(auth.setMode('student', goalHours: 7.5), isTrue); // the sign-up choice
-      expect(auth.setMode('athlete'), isFalse); // can't switch afterwards
-      expect(auth.setMode('student', goalHours: 7), isTrue); // same mode: goal edits are fine
-      expect(container.read(activeModeIdProvider), 'student');
-      expect(container.read(sleepGoalProvider), 7);
+      expect(auth.setMode('athlete', goalHours: 9), isTrue); // switching later is allowed
+      expect(container.read(activeModeIdProvider), 'athlete');
+      expect(container.read(sleepGoalProvider), 9);
 
       auth.logout();
       await auth.login('nour@yahoo.com', 'Abcdef1!');
+      expect(container.read(activeModeIdProvider), 'athlete'); // saved on the account
+      expect(container.read(sleepGoalProvider), 9);
+      expect(auth.setMode('student'), isTrue); // and again
+      expect(auth.setMode(kDoctorModeId), isFalse);
       expect(container.read(activeModeIdProvider), 'student');
-      expect(auth.setMode('athlete'), isFalse); // still locked after signing in again
       expect(container.read(userModesProvider).any((m) => m.id == kDoctorModeId), isFalse);
     });
 
@@ -262,6 +264,8 @@ void main() {
       expect(guardRoute(user, '/modes/doctor'), '/modes');
       expect(guardRoute(user, '/hub/doctor'), '/home');
       expect(guardRoute(user, '/modes/student'), isNull);
+      expect(guardRoute(user, '/modes/change'), isNull);
+      expect(guardRoute(doctor, '/modes/change'), '/doctor');
     });
   });
 

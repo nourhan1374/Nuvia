@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/providers.dart';
 import '../../../core/models/sleep_mode.dart';
+import '../../user_management/auth_service.dart';
 import '../logic/mode_recommender.dart';
 import '../logic/schedule_math.dart';
 import 'personalization_models.dart';
@@ -130,25 +131,31 @@ class CareContactsNotifier extends Notifier<Map<String, List<CareContact>>> {
 
 final personalizationControllerProvider = Provider<PersonalizationController>(PersonalizationController.new);
 
-/// The only place that writes the shared mode / goal / schedule values,
-/// so every screen switches modes the same way.
+/// The only place in this module that changes the mode, goal or schedule, so
+/// every screen switches modes the same way. The mode itself is saved through
+/// [AuthService.setMode], which stores it on the signed-in account and applies
+/// the role rules (users can't pick Doctor, doctors can't leave it).
 class PersonalizationController {
   PersonalizationController(this._ref);
   final Ref _ref;
 
-  /// Saves [prefs] for [mode] and makes it the active mode.
-  void activate(SleepMode mode, {required ModePreferences prefs, required SleepSchedule schedule}) {
+  AuthService get _auth => _ref.read(authServiceProvider);
+
+  /// Saves [prefs] for [mode], makes it the active mode and applies [schedule].
+  /// Returns false (and changes nothing) when this account may not use [mode].
+  bool activate(SleepMode mode, {required ModePreferences prefs, required SleepSchedule schedule}) {
+    if (!_auth.setMode(mode.id, goalHours: prefs.goalHours)) return false;
     _ref.read(modePreferencesProvider.notifier).save(mode.id, prefs);
-    _ref.read(activeModeIdProvider.notifier).state = mode.id;
-    _ref.read(sleepGoalProvider.notifier).state = prefs.goalHours;
     _ref.read(scheduleProvider.notifier).state = schedule;
+    return true;
   }
 
-  /// Quick switch (e.g. from the gallery) using the mode's saved preferences.
-  void switchTo(SleepMode mode) {
+  /// Switches to [mode] with the goal and settings saved for it earlier (or its
+  /// defaults). Schedule, routine, care contacts and every other mode's
+  /// preferences are kept. Returns false when this account may not use [mode].
+  bool switchTo(SleepMode mode) {
     final prefs = _ref.read(modePreferencesProvider.notifier).of(mode);
-    _ref.read(activeModeIdProvider.notifier).state = mode.id;
-    _ref.read(sleepGoalProvider.notifier).state = prefs.goalHours;
+    return _auth.setMode(mode.id, goalHours: prefs.goalHours);
   }
 
   void setSchedule(SleepSchedule schedule) => _ref.read(scheduleProvider.notifier).state = schedule;
