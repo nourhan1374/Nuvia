@@ -37,7 +37,7 @@ On the first sign-up step pick **I sleep on NUVIA** or **I'm a doctor**.
 | Sign-up | email + password → profile → mode → height/weight + consent | email + password only (one screen) |
 | Lands on | Home (or mattress pairing after sign-up) | Doctor dashboard |
 | Own sleep data | yes | **no** — only what patients share |
-| Modes | picks one at sign-up (any except Doctor); locked afterwards — Profile shows it read-only and `AuthService.setMode` refuses a switch | Doctor only (can't switch) |
+| Modes | picks one at sign-up (any except Doctor); can switch later from Profile, the Modes tab or a mode's space (`/modes/change`). `AuthService.setMode` saves it to the account and refuses Doctor | Doctor only (can't switch) |
 | Mattresses | pairs as many as needed | none |
 
 The rules are enforced in three places: `guardRoute` in

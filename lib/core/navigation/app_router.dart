@@ -11,6 +11,7 @@ import '../../features/doctor/doctor_profile_screen.dart';
 import '../../features/doctor/patient_dashboard_screen.dart';
 import '../../features/live_monitoring/home_screen.dart';
 import '../../features/live_monitoring/live_sensors_screen.dart';
+import '../../features/personalization/change_mode_screen.dart';
 import '../../features/personalization/hub/mode_hub_screen.dart';
 import '../../features/personalization/mode_detail_screen.dart';
 import '../../features/personalization/modes_screen.dart';
@@ -94,6 +95,8 @@ final routerProvider = Provider<GoRouter>((ref) {
               path: '/modes',
               pageBuilder: (c, s) => _fade(s, const ModesScreen()),
               routes: [
+                // Must come before ':id' so "change" isn't read as a mode id.
+                GoRoute(path: 'change', pageBuilder: (c, s) => _fade(s, const ChangeModeScreen())),
                 GoRoute(
                   path: ':id',
                   pageBuilder: (c, s) => _fade(s, ModeDetailScreen(modeId: s.pathParameters['id']!)),

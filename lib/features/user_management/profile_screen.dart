@@ -137,9 +137,9 @@ class ProfileScreen extends ConsumerWidget {
                     icon: active.icon,
                     color: active.colors.first,
                     title: active.name,
-                    // Chosen once at sign-up; it can't be changed from the profile.
-                    subtitle: '${active.tagline} · chosen at sign-up',
-                    trailing: const Icon(Icons.lock_rounded, color: AppColors.textLow, size: 18),
+                    subtitle: '${active.tagline} · tap to change',
+                    trailing: const Icon(Icons.swap_horiz_rounded, color: AppColors.textLow, size: 18),
+                    onTap: () => context.push('/modes/change'),
                   ),
                 );
               }),

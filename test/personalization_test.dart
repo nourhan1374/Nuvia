@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nuvia/core/api/mock_repository.dart';
 import 'package:nuvia/core/api/providers.dart';
+import 'package:nuvia/core/models/sleep_mode.dart';
 import 'package:nuvia/core/models/sleep_night.dart';
 import 'package:nuvia/core/models/user_profile.dart';
 import 'package:nuvia/features/personalization/logic/mode_recommender.dart';
 import 'package:nuvia/features/personalization/logic/schedule_math.dart';
 import 'package:nuvia/features/personalization/state/personalization_models.dart';
 import 'package:nuvia/features/personalization/state/personalization_providers.dart';
+import 'package:nuvia/features/user_management/auth_service.dart';
 
 /// A minimal night that starts at [bedtime] and lasts [inBedMin] with no awake time.
 SleepNight _night(DateTime bedtime, {int inBedMin = 480}) => SleepNight(
@@ -203,6 +205,43 @@ void main() {
 
       n.remove('elderly', added.id);
       expect(n.of('elderly').length, before);
+    });
+
+    test('switching mode is saved per account and keeps other data', () async {
+      final auth = c.read(authServiceProvider);
+      final modes = c.read(modesProvider);
+      SleepMode byId(String id) => modes.firstWhere((m) => m.id == id);
+      final ctrl = c.read(personalizationControllerProvider);
+
+      await auth.register(email: 'a@x.com', password: 'Abcdef1!', profile: UserProfile.empty.copyWith(email: 'a@x.com'));
+      auth.setMode('student', goalHours: 7.5); // sign-up choice
+      const schedule = SleepSchedule(TimeOfDay(hour: 22, minute: 30), TimeOfDay(hour: 6, minute: 30));
+      ctrl.setSchedule(schedule);
+      c.read(careContactsProvider.notifier).invite('elderly', name: 'Ali', relation: 'Son', access: CareAccess.summary);
+      final contacts = c.read(careContactsProvider.notifier).of('elderly').length;
+
+      expect(ctrl.switchTo(byId('athlete')), isTrue);
+      expect(c.read(activeModeIdProvider), 'athlete');
+      expect(c.read(sleepGoalProvider), byId('athlete').defaultGoalHours);
+      expect(ctrl.switchTo(byId('elderly')), isTrue); // repeatable
+      expect(ctrl.switchTo(byId('doctor')), isFalse); // role rule still applies
+      expect(c.read(activeModeIdProvider), 'elderly');
+
+      // Nothing else was reset.
+      expect(c.read(scheduleProvider).bedtime, schedule.bedtime);
+      expect(c.read(careContactsProvider.notifier).of('elderly').length, contacts);
+      expect(c.read(userProvider).email, 'a@x.com');
+
+      // Another user keeps their own mode; the first user's mode survives sign-out.
+      auth.logout();
+      await auth.register(email: 'b@x.com', password: 'Abcdef1!', profile: UserProfile.empty.copyWith(email: 'b@x.com'));
+      auth.setMode('couple');
+      auth.logout();
+      await auth.login('a@x.com', 'Abcdef1!');
+      expect(c.read(activeModeIdProvider), 'elderly');
+      auth.logout();
+      await auth.login('b@x.com', 'Abcdef1!');
+      expect(c.read(activeModeIdProvider), 'couple');
     });
 
     test('suggests Elderly mode for an older user until it is active', () {
