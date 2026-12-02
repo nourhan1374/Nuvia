@@ -11,17 +11,18 @@ const int kMinAge = 1;
 const int kMaxAge = 100;
 
 /// name@domain.tld — any provider (Gmail, Outlook, Yahoo, a work domain, …).
+/// Lowercase only: capital letters are rejected.
 final RegExp _emailRe = RegExp(
-  r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$',
-  caseSensitive: false,
+  r'^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$',
 );
 final RegExp _nameRe = RegExp(r"^\p{L}[\p{L}\s'-]*$", unicode: true);
 final RegExp _phoneRe = RegExp(r'^\+?[0-9]{8,15}$');
 
-/// Any valid email address is accepted, not only Gmail.
+/// Any valid email address is accepted, not only Gmail — in lowercase only.
 String? validateEmail(String? v) {
   final value = v?.trim() ?? '';
   if (value.isEmpty) return 'Please enter your email';
+  if (RegExp(r'[A-Z]').hasMatch(value)) return 'Use lowercase letters only (no capital letters)';
   if (value.contains('..') || value.startsWith('.') || value.contains('.@') || !_emailRe.hasMatch(value)) {
     return 'Enter a valid email, e.g. name@example.com';
   }
@@ -94,12 +95,16 @@ String? validatePhone(String? v) {
   return null;
 }
 
+/// Most digits allowed in the phone field (after the country code prefix).
+const int kMaxPhoneDigits = 11;
+
 /// The phone field takes digits only (the country code is a fixed prefix).
 String? validatePhoneDigits(String? v) {
   final d = (v ?? '').trim();
   if (d.isEmpty) return 'Please enter your phone number';
   if (!RegExp(r'^[0-9]+$').hasMatch(d)) return 'Use numbers only';
-  if (d.length < 6 || d.length > 14) return 'Enter a valid phone number';
+  if (d.length > kMaxPhoneDigits) return 'Phone number can\'t be more than $kMaxPhoneDigits numbers';
+  if (d.length < 6) return 'Enter a valid phone number';
   return null;
 }
 

@@ -328,7 +328,7 @@ class ProfileScreen extends ConsumerWidget {
                     hint: 'Numbers only',
                     inputFormatters: [
                       FilteringTextInputFormatter.digitsOnly, // numbers only
-                      LengthLimitingTextInputFormatter(14),
+                      LengthLimitingTextInputFormatter(kMaxPhoneDigits),
                     ],
                   ),
                   const SizedBox(height: 14),

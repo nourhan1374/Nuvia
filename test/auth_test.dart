@@ -12,7 +12,7 @@ void main() {
     test('accepts any valid address', () {
       for (final ok in [
         'nour@gmail.com',
-        '  Nour.Ahmed+1@GMAIL.com ',
+        '  nour.ahmed+1@gmail.com ',
         'nour@yahoo.com',
         'dr.sara@hospital.org',
         'nour@gmail.com.eg',
@@ -24,6 +24,12 @@ void main() {
 
     test('rejects malformed addresses', () {
       for (final bad in ['', 'nour', 'nour@gmail', 'nour gmail.com', '@gmail.com', 'nour@.com', 'no..ur@gmail.com', 'nour@gmail.c']) {
+        expect(validateEmail(bad), isNotNull, reason: bad);
+      }
+    });
+
+    test('rejects capital letters', () {
+      for (final bad in ['Nour@gmail.com', 'nour@GMAIL.com', 'NOUR@GMAIL.COM', 'nour.Ahmed@yahoo.com']) {
         expect(validateEmail(bad), isNotNull, reason: bad);
       }
     });
@@ -127,6 +133,8 @@ void main() {
       expect(validatePhoneDigits('+201012345678'), isNotNull); // no + or symbols
       expect(validatePhoneDigits('101-234'), isNotNull);
       expect(validatePhoneDigits('123'), isNotNull); // too short
+      expect(validatePhoneDigits('01012345678'), isNull); // 11 numbers is the max
+      expect(validatePhoneDigits('010123456789'), isNotNull); // 12 is too many
       expect(dialPrefixFor('Egyptian'), '+20 ');
       expect(dialPrefixFor('Other'), isNull);
       expect(buildPhone('01012345678', 'Egyptian'), '+201012345678');

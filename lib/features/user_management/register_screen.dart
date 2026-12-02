@@ -448,7 +448,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       autofillHints: const [AutofillHints.telephoneNumber],
                       inputFormatters: [
                         FilteringTextInputFormatter.digitsOnly, // numbers only
-                        LengthLimitingTextInputFormatter(14),
+                        LengthLimitingTextInputFormatter(kMaxPhoneDigits),
                       ],
                       onSubmitted: (_) => _continueFromProfile(),
                       validator: validatePhoneDigits,
