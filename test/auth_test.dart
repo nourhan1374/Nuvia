@@ -106,7 +106,7 @@ void main() {
     test('wifi password', () {
       expect(validateWifiPassword('12345678'), isNull);
       expect(validateWifiPassword(''), isNotNull);
-      expect(validateWifiPassword('short'), isNotNull);
+      expect(validateWifiPassword('short'), isNull); // no minimum length any more
     });
 
     test('phone', () {
@@ -128,13 +128,18 @@ void main() {
     });
 
     test('phone field: digits only, country code is a fixed prefix', () {
-      expect(validatePhoneDigits('1012345678'), isNull);
+      // country code + number = 11 digits
+      expect(validatePhoneDigits('101234567', dialCode: '+20'), isNull); // 2 + 9
+      expect(validatePhoneDigits('1012345678', dialCode: '+20'), isNotNull); // 2 + 10 = 12
+      expect(validatePhoneDigits('10123456', dialCode: '+20'), isNotNull); // 2 + 8 = 10
+      expect(validatePhoneDigits('51234567', dialCode: '+966'), isNull); // 3 + 8
+      expect(validatePhoneDigits('01012345678'), isNull); // no country code: all 11
       expect(validatePhoneDigits(''), isNotNull);
-      expect(validatePhoneDigits('+201012345678'), isNotNull); // no + or symbols
-      expect(validatePhoneDigits('101-234'), isNotNull);
-      expect(validatePhoneDigits('123'), isNotNull); // too short
-      expect(validatePhoneDigits('01012345678'), isNull); // 11 numbers is the max
-      expect(validatePhoneDigits('010123456789'), isNotNull); // 12 is too many
+      expect(validatePhoneDigits('+20101234567', dialCode: '+20'), isNotNull); // no + or symbols
+      expect(validatePhoneDigits('101-23456', dialCode: '+20'), isNotNull);
+      expect(phoneDigitsAfterCode('+20'), 9);
+      expect(phoneDigitsAfterCode('+1876'), 7);
+      expect(phoneDigitsAfterCode(null), 11);
       expect(dialPrefixFor('Egyptian'), '+20 ');
       expect(dialPrefixFor('Other'), isNull);
       expect(buildPhone('01012345678', 'Egyptian'), '+201012345678');

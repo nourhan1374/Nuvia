@@ -93,6 +93,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
                               autofillHints: const [AutofillHints.email],
+                              inputFormatters: const [LowercaseEmailFormatter()],
                               validator: validateEmail,
                             ),
                             const SizedBox(height: 14),

@@ -92,6 +92,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               label: 'Email',
               icon: Icons.alternate_email_rounded,
               keyboardType: TextInputType.emailAddress,
+              inputFormatters: const [LowercaseEmailFormatter()],
               validator: validateEmail,
             ),
             const SizedBox(height: 24),

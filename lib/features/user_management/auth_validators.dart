@@ -5,6 +5,8 @@
 /// and store passwords.
 library;
 
+import 'package:flutter/services.dart';
+
 import '../../core/models/user_profile.dart';
 
 const int kMinAge = 1;
@@ -17,6 +19,16 @@ final RegExp _emailRe = RegExp(
 );
 final RegExp _nameRe = RegExp(r"^\p{L}[\p{L}\s'-]*$", unicode: true);
 final RegExp _phoneRe = RegExp(r'^\+?[0-9]{8,15}$');
+
+/// Email fields never hold capital letters: anything typed or pasted in
+/// uppercase is turned into lowercase as you type.
+class LowercaseEmailFormatter extends TextInputFormatter {
+  const LowercaseEmailFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) =>
+      newValue.copyWith(text: newValue.text.toLowerCase());
+}
 
 /// Any valid email address is accepted, not only Gmail — in lowercase only.
 String? validateEmail(String? v) {
@@ -95,26 +107,36 @@ String? validatePhone(String? v) {
   return null;
 }
 
-/// Most digits allowed in the phone field (after the country code prefix).
-const int kMaxPhoneDigits = 11;
+/// Total digits in a phone number, country code included ("+20" + 9 = 11).
+const int kPhoneTotalDigits = 11;
+
+/// How many digits go after [dialCode] so the whole number has
+/// [kPhoneTotalDigits] digits ("+20" -> 9, "+966" -> 8, no code -> 11).
+int phoneDigitsAfterCode(String? dialCode) =>
+    kPhoneTotalDigits - (dialCode ?? '').replaceAll(RegExp(r'[^0-9]'), '').length;
 
 /// The phone field takes digits only (the country code is a fixed prefix).
-String? validatePhoneDigits(String? v) {
+/// Code + number must be exactly [kPhoneTotalDigits] digits.
+String? validatePhoneDigits(String? v, {String? dialCode}) {
   final d = (v ?? '').trim();
   if (d.isEmpty) return 'Please enter your phone number';
   if (!RegExp(r'^[0-9]+$').hasMatch(d)) return 'Use numbers only';
-  if (d.length > kMaxPhoneDigits) return 'Phone number can\'t be more than $kMaxPhoneDigits numbers';
-  if (d.length < 6) return 'Enter a valid phone number';
+  final need = phoneDigitsAfterCode(dialCode);
+  if (d.length != need) {
+    return dialCode == null
+        ? 'Phone number must be $need numbers'
+        : 'Enter $need numbers after $dialCode ($kPhoneTotalDigits with the country code)';
+  }
   return null;
 }
 
 String? validateRequired(String? v, String message) => (v ?? '').trim().isEmpty ? message : null;
 
-/// Wi-Fi password sent to the ESP32 (WPA/WPA2 passphrases are 8-63 characters).
+/// Wi-Fi password sent to the ESP32. No minimum length: anything typed is
+/// accepted (the field caps it at 63 characters).
 String? validateWifiPassword(String? v) {
   final p = v ?? '';
   if (p.isEmpty) return 'Please enter your Wi-Fi password';
-  if (p.length < 8) return 'Wi-Fi passwords are at least 8 characters';
   return null;
 }
 

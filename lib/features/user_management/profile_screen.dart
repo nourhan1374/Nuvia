@@ -325,10 +325,10 @@ class ProfileScreen extends ConsumerWidget {
                     keyboardType: TextInputType.number,
                     textDirection: TextDirection.ltr,
                     prefixText: dialPrefixFor(nationality.text),
-                    hint: 'Numbers only',
+                    hint: '${phoneDigitsAfterCode(dialCodeFor(nationality.text))} numbers',
                     inputFormatters: [
                       FilteringTextInputFormatter.digitsOnly, // numbers only
-                      LengthLimitingTextInputFormatter(kMaxPhoneDigits),
+                      LengthLimitingTextInputFormatter(phoneDigitsAfterCode(dialCodeFor(nationality.text))),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -378,7 +378,7 @@ class ProfileScreen extends ConsumerWidget {
                       final error = validateName(first.text, label: 'first name') ??
                           validateName(last.text, label: 'last name') ??
                           validateRequired(nationality.text, 'Please select your nationality') ??
-                          validatePhoneDigits(phone.text) ??
+                          validatePhoneDigits(phone.text, dialCode: dialCodeFor(nationality.text)) ??
                           validateBirthDate(birthDate);
                       if (error != null) {
                         setSheet(() => formError = error);

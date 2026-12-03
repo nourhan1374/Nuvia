@@ -298,6 +298,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.email],
+                        inputFormatters: const [LowercaseEmailFormatter()],
                         validator: (v) {
                           final base = validateEmail(v);
                           if (base != null) return base;
@@ -443,15 +444,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       keyboardType: TextInputType.number,
                       textDirection: TextDirection.ltr,
                       prefixText: dialPrefixFor(_nationality.text),
-                      hint: _nationality.text.isEmpty ? 'Pick your nationality first' : 'Numbers only, e.g. 1012345678',
+                      hint: _nationality.text.isEmpty
+                          ? 'Pick your nationality first'
+                          : '${phoneDigitsAfterCode(dialCodeFor(_nationality.text))} numbers',
                       textInputAction: TextInputAction.done,
                       autofillHints: const [AutofillHints.telephoneNumber],
                       inputFormatters: [
                         FilteringTextInputFormatter.digitsOnly, // numbers only
-                        LengthLimitingTextInputFormatter(kMaxPhoneDigits),
+                        LengthLimitingTextInputFormatter(phoneDigitsAfterCode(dialCodeFor(_nationality.text))),
                       ],
                       onSubmitted: (_) => _continueFromProfile(),
-                      validator: validatePhoneDigits,
+                      validator: (v) => validatePhoneDigits(v, dialCode: dialCodeFor(_nationality.text)),
                     ),
                   ],
                 ),
