@@ -227,23 +227,22 @@ class _SensorOrbitState extends State<_SensorOrbit> with SingleTickerProviderSta
 class _GuardianShield extends StatelessWidget {
   const _GuardianShield();
 
+  // The shield badge stays still; only the rings around it ripple outward.
   @override
   Widget build(BuildContext context) {
     return RippleRings(
       size: 280,
       color: Colors.white,
       count: 4,
-      child: Floating(
-        child: Container(
-          width: 120,
-          height: 120,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: AppColors.dream,
-            boxShadow: [BoxShadow(color: AppColors.lilac.withValues(alpha: 0.6), blurRadius: 40)],
-          ),
-          child: const Icon(Icons.shield_rounded, color: Colors.white, size: 56),
+      child: Container(
+        width: 120,
+        height: 120,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: AppColors.dream,
+          boxShadow: [BoxShadow(color: AppColors.lilac.withValues(alpha: 0.6), blurRadius: 40)],
         ),
+        child: const Icon(Icons.shield_rounded, color: Colors.white, size: 56),
       ),
     );
   }

@@ -5,15 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
 
 /// The royal-blue night sky used behind every screen: twinkling stars,
-/// four-point sparkles, a glowing full moon, shooting stars and two layers of
-/// soft clouds drifting along the bottom.
+/// four-point sparkles, shooting stars and two layers of soft clouds drifting
+/// along the bottom.
 class StarfieldBackground extends StatefulWidget {
   const StarfieldBackground({
     super.key,
     required this.child,
     this.starCount = 90,
     this.intensity = 1,
-    this.showMoon = true,
     this.showClouds = true,
     this.cloudHeight = 0.24,
   });
@@ -21,7 +20,6 @@ class StarfieldBackground extends StatefulWidget {
   final Widget child;
   final int starCount;
   final double intensity;
-  final bool showMoon;
   final bool showClouds;
   final double cloudHeight; // fraction of the screen covered by clouds
 
@@ -72,7 +70,7 @@ class _StarfieldBackgroundState extends State<StarfieldBackground> with SingleTi
         const DecoratedBox(decoration: BoxDecoration(gradient: AppColors.night)),
         RepaintBoundary(
           child: CustomPaint(
-            painter: _SkyPainter(_c, _stars, widget.intensity, widget.showMoon, widget.showClouds, widget.cloudHeight),
+            painter: _SkyPainter(_c, _stars, widget.intensity, widget.showClouds, widget.cloudHeight),
           ),
         ),
         widget.child,
@@ -82,12 +80,11 @@ class _StarfieldBackgroundState extends State<StarfieldBackground> with SingleTi
 }
 
 class _SkyPainter extends CustomPainter {
-  _SkyPainter(this.anim, this.stars, this.intensity, this.moon, this.clouds, this.cloudHeight) : super(repaint: anim);
+  _SkyPainter(this.anim, this.stars, this.intensity, this.clouds, this.cloudHeight) : super(repaint: anim);
 
   final Animation<double> anim;
   final List<_Star> stars;
   final double intensity;
-  final bool moon;
   final bool clouds;
   final double cloudHeight;
 
@@ -118,35 +115,6 @@ class _SkyPainter extends CustomPainter {
       } else {
         canvas.drawCircle(p, s.r, star);
       }
-    }
-
-    // Full moon
-    if (moon) {
-      final mc = Offset(size.width * 0.13, size.height * 0.085);
-      final mr = size.width * 0.075;
-      final pulse = 0.85 + 0.15 * math.sin(t * 3);
-      canvas.drawCircle(
-        mc,
-        mr * 3.2,
-        Paint()
-          ..shader = RadialGradient(colors: [
-            Colors.white.withValues(alpha: 0.28 * pulse * intensity),
-            Colors.white.withValues(alpha: 0),
-          ]).createShader(Rect.fromCircle(center: mc, radius: mr * 3.2)),
-      );
-      canvas.drawCircle(
-        mc,
-        mr,
-        Paint()
-          ..shader = const RadialGradient(
-            center: Alignment(-0.3, -0.3),
-            colors: [Colors.white, Color(0xFFE3E8FF)],
-          ).createShader(Rect.fromCircle(center: mc, radius: mr)),
-      );
-      final crater = Paint()..color = const Color(0xFFCBD3FA).withValues(alpha: 0.6);
-      canvas.drawCircle(mc + Offset(mr * 0.3, -mr * 0.2), mr * 0.18, crater);
-      canvas.drawCircle(mc + Offset(-mr * 0.35, mr * 0.3), mr * 0.12, crater);
-      canvas.drawCircle(mc + Offset(mr * 0.1, mr * 0.45), mr * 0.08, crater);
     }
 
     // Shooting star roughly every 13 s

@@ -12,13 +12,12 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/glass_card.dart';
-import '../../core/widgets/mattress_scene.dart';
 import '../../core/widgets/sensor_chart.dart';
 import '../../core/widgets/starfield_background.dart';
 import 'auth_validators.dart';
 
-/// Member 1 · Mattress setup: connect to the ESP32, send Wi-Fi credentials,
-/// then run a live self-test of all five sensors.
+/// Member 1 · Mattress setup: one page for the mattress code and the home
+/// Wi-Fi, then a live self-test of all five sensors.
 ///
 /// Opened with [serial] (from a device's menu) it re-runs setup for that
 /// mattress: the code is filled in for you.
@@ -32,9 +31,8 @@ class DeviceSetupScreen extends ConsumerStatefulWidget {
 }
 
 class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
-  int _stage = 0; // 0 connect · 1 wifi · 2 self-test · 3 done
-  final _connectForm = GlobalKey<FormState>();
-  final _wifiForm = GlobalKey<FormState>();
+  int _stage = 0; // 0 code + Wi-Fi · 1 self-test · 2 done
+  final _form = GlobalKey<FormState>();
   final _serial = TextEditingController();
   final _ssid = TextEditingController();
   final _pass = TextEditingController();
@@ -46,7 +44,16 @@ class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
   void initState() {
     super.initState();
     if (widget.serial != null) _serial.text = widget.serial!;
+    // Section badges turn into ticks as each part is filled in.
+    for (final c in [_serial, _ssid, _pass]) {
+      c.addListener(_refresh);
+    }
   }
+
+  void _refresh() => setState(() {});
+
+  bool get _codeDone => _serial.text.trim().isNotEmpty;
+  bool get _wifiDone => _ssid.text.trim().isNotEmpty && validateWifiPassword(_pass.text) == null;
 
   static const _results = [
     'Z-axis 1.002 g · noise 25 µg/√Hz',
@@ -67,23 +74,17 @@ class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
     super.dispose();
   }
 
+  /// Pairs with the controller, hands it the Wi-Fi details, then starts the
+  /// sensor self-test.
   Future<void> _connect() async {
     FocusScope.of(context).unfocus();
-    if (!(_connectForm.currentState?.validate() ?? false)) return;
+    if (!(_form.currentState?.validate() ?? false)) return;
     setState(() => _connecting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 1600));
+    await Future<void>.delayed(const Duration(milliseconds: 1800));
     if (!mounted) return;
     setState(() {
       _connecting = false;
       _stage = 1;
-    });
-  }
-
-  void _startTest() {
-    FocusScope.of(context).unfocus();
-    if (!(_wifiForm.currentState?.validate() ?? false)) return;
-    setState(() {
-      _stage = 2;
       _tested = 0;
     });
     _timers.add(Timer.periodic(const Duration(milliseconds: 1000), (t) {
@@ -95,7 +96,7 @@ class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
       if (_tested >= kSensors.length) {
         t.cancel();
         _timers.add(Timer(const Duration(milliseconds: 900), () {
-          if (mounted) setState(() => _stage = 3);
+          if (mounted) setState(() => _stage = 2);
         }));
       }
     }));
@@ -123,8 +124,9 @@ class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // No cloud bank here: it sat behind the form fields and washed them out.
       body: StarfieldBackground(
-        showMoon: false,
+        showClouds: false,
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
@@ -135,9 +137,7 @@ class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
                     CircleIconButton(
                       icon: Icons.arrow_back_rounded,
                       onTap: () {
-                        if (_stage == 1) {
-                          setState(() => _stage = 0);
-                        } else if (context.canPop()) {
+                        if (context.canPop()) {
                           context.pop();
                         } else {
                           context.go('/home');
@@ -164,9 +164,8 @@ class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
                       ),
                     ),
                     child: switch (_stage) {
-                      0 => _connectView(),
-                      1 => _wifiView(),
-                      2 => _testView(),
+                      0 => _setupView(),
+                      1 => _testView(),
                       _ => _doneView(),
                     },
                   ),
@@ -179,99 +178,111 @@ class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
     );
   }
 
-  Widget _connectView() {
+  Widget _setupView() {
     return SingleChildScrollView(
       key: const ValueKey(0),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Form(
-        key: _connectForm,
+        key: _form,
         autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 12),
-          const MattressScene(active: false),
-          const SizedBox(height: 10),
-          Text('Connect your mattress', style: AppText.display(26, weight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          Text(
-            'Plug in the mattress controller. When its LED blinks blue, enter the code printed on the label.',
-            style: AppText.body(14, height: 1.5),
-          ),
-          const SizedBox(height: 22),
-          NuviaTextField(
-            controller: _serial,
-            label: 'Mattress code',
-            hint: 'e.g. NV-ESP32-0381',
-            icon: Icons.qr_code_2_rounded,
-            textInputAction: TextInputAction.done,
-            textCapitalization: TextCapitalization.characters,
-            onSubmitted: (_) => _connect(),
-            validator: (v) => validateRequired(v, 'Please enter the mattress code'),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              const _BlinkingLed(),
-              const SizedBox(width: 10),
-              Expanded(child: Text('LED blinking blue = ready to pair', style: AppText.body(12.5))),
-            ],
-          ),
-          const SizedBox(height: 24),
-          GradientButton(label: 'Connect', icon: Icons.link_rounded, loading: _connecting, onPressed: _connect),
-        ],
-      ),
-      ),
-    );
-  }
-
-  Widget _wifiView() {
-    return SingleChildScrollView(
-      key: const ValueKey(1),
-      child: Form(
-        key: _wifiForm,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 24),
-          const Center(child: _WifiWaves()),
-          const SizedBox(height: 20),
-          Text('Put it on your Wi-Fi', style: AppText.display(26, weight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          Text('The mattress streams its sensor readings to NUVIA over Wi-Fi.', style: AppText.body(14, height: 1.5)),
-          const SizedBox(height: 22),
-          NuviaTextField(
-            controller: _ssid,
-            label: 'Network name (SSID)',
-            icon: Icons.router_rounded,
-            textInputAction: TextInputAction.next,
-            inputFormatters: [LengthLimitingTextInputFormatter(32)],
-            validator: (v) => validateRequired(v, 'Please enter your Wi-Fi network name'),
-          ),
-          const SizedBox(height: 14),
-          NuviaTextField(
-            controller: _pass,
-            label: 'Wi-Fi password',
-            icon: Icons.lock_rounded,
-            obscure: true,
-            textInputAction: TextInputAction.done,
-            inputFormatters: [LengthLimitingTextInputFormatter(63)],
-            onSubmitted: (_) => _startTest(),
-            validator: validateWifiPassword,
-          ),
-          const SizedBox(height: 10),
-          Text('The ESP32 supports 2.4 GHz networks only.', style: AppText.body(12, color: AppColors.textLow)),
-          const SizedBox(height: 24),
-          GradientButton(label: 'Send & test sensors', icon: Icons.play_arrow_rounded, onPressed: _startTest),
-        ],
-      ),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 18),
+            _PairingHero(busy: _connecting),
+            const SizedBox(height: 22),
+            Text('Connect your mattress', style: AppText.display(26, weight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(
+              'Two quick details and your mattress starts streaming its sensor readings to NUVIA.',
+              style: AppText.body(14, height: 1.5),
+            ),
+            const SizedBox(height: 20),
+            _SetupSection(
+              number: 1,
+              done: _codeDone,
+              title: 'Mattress code',
+              children: [
+                NuviaTextField(
+                  controller: _serial,
+                  label: 'Mattress code',
+                  hint: 'e.g. NV-ESP32-0381',
+                  icon: Icons.qr_code_2_rounded,
+                  textInputAction: TextInputAction.next,
+                  textCapitalization: TextCapitalization.characters,
+                  helper: 'Printed on the label of the mattress controller',
+                  validator: (v) => validateRequired(v, 'Please enter the mattress code'),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const _BlinkingLed(size: 10),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Plug in the controller. When its LED blinks blue, it\'s ready to pair.',
+                        style: AppText.body(12, height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _SetupSection(
+              number: 2,
+              done: _wifiDone,
+              title: 'Home Wi-Fi',
+              trailing: const ChipTag('2.4 GHz only', color: AppColors.sky, icon: Icons.wifi_rounded),
+              children: [
+                NuviaTextField(
+                  controller: _ssid,
+                  label: 'Network name (SSID)',
+                  icon: Icons.router_rounded,
+                  textInputAction: TextInputAction.next,
+                  inputFormatters: [LengthLimitingTextInputFormatter(32)],
+                  validator: (v) => validateRequired(v, 'Please enter your Wi-Fi network name'),
+                ),
+                const SizedBox(height: 12),
+                NuviaTextField(
+                  controller: _pass,
+                  label: 'Wi-Fi password',
+                  icon: Icons.lock_rounded,
+                  obscure: true,
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [LengthLimitingTextInputFormatter(63)],
+                  onSubmitted: (_) => _connect(),
+                  validator: validateWifiPassword,
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            GradientButton(
+              label: _connecting ? 'Connecting…' : 'Connect & test sensors',
+              icon: Icons.link_rounded,
+              loading: _connecting,
+              onPressed: _connect,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.lock_outline_rounded, size: 14, color: AppColors.textLow),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text('Your Wi-Fi details go straight to the mattress', style: AppText.body(12, color: AppColors.textLow)),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _testView() {
     return SingleChildScrollView(
-      key: const ValueKey(2),
+      key: const ValueKey(1),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -296,7 +307,7 @@ class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
 
   Widget _doneView() {
     return Column(
-      key: const ValueKey(3),
+      key: const ValueKey(2),
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         TweenAnimationBuilder<double>(
@@ -329,7 +340,7 @@ class _StepDots extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 3; i++)
           Expanded(
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 450),
@@ -417,7 +428,8 @@ class _SensorTestRow extends StatelessWidget {
 }
 
 class _BlinkingLed extends StatefulWidget {
-  const _BlinkingLed();
+  const _BlinkingLed({this.size = 14});
+  final double size;
   @override
   State<_BlinkingLed> createState() => _BlinkingLedState();
 }
@@ -437,8 +449,8 @@ class _BlinkingLedState extends State<_BlinkingLed> with SingleTickerProviderSta
     return FadeTransition(
       opacity: Tween(begin: 0.25, end: 1.0).animate(_c),
       child: Container(
-        width: 14,
-        height: 14,
+        width: widget.size,
+        height: widget.size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: AppColors.sky,
@@ -449,15 +461,88 @@ class _BlinkingLedState extends State<_BlinkingLed> with SingleTickerProviderSta
   }
 }
 
-/// Wi-Fi arcs lighting up from the inside out.
-class _WifiWaves extends StatefulWidget {
-  const _WifiWaves();
+/// A numbered card holding one part of the setup form. The number becomes a
+/// tick once that part is filled in.
+class _SetupSection extends StatelessWidget {
+  const _SetupSection({
+    required this.number,
+    required this.done,
+    required this.title,
+    required this.children,
+    this.trailing,
+  });
+
+  final int number;
+  final bool done;
+  final String title;
+  final Widget? trailing;
+  final List<Widget> children;
+
   @override
-  State<_WifiWaves> createState() => _WifiWavesState();
+  Widget build(BuildContext context) {
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+      radius: 22,
+      borderColor: done ? AppColors.mint.withValues(alpha: 0.35) : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: done ? null : AppColors.aurora,
+                  color: done ? AppColors.mint : null,
+                ),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                  child: done
+                      ? const Icon(Icons.check_rounded, key: ValueKey(true), size: 16, color: AppColors.bgDeep)
+                      : Text('$number', key: const ValueKey(false), style: AppText.body(13, color: Colors.white, weight: FontWeight.w800)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(title, style: AppText.body(15, color: Colors.white, weight: FontWeight.w700))),
+              if (trailing != null) trailing!,
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...children,
+        ],
+      ),
+    );
+  }
 }
 
-class _WifiWavesState extends State<_WifiWaves> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+/// Mattress → Wi-Fi → NUVIA, with data dots flowing between them. The flow
+/// speeds up while connecting.
+class _PairingHero extends StatefulWidget {
+  const _PairingHero({required this.busy});
+  final bool busy;
+
+  @override
+  State<_PairingHero> createState() => _PairingHeroState();
+}
+
+class _PairingHeroState extends State<_PairingHero> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))
+    ..repeat();
+
+  @override
+  void didUpdateWidget(covariant _PairingHero old) {
+    super.didUpdateWidget(old);
+    if (old.busy != widget.busy) {
+      _c
+        ..duration = Duration(milliseconds: widget.busy ? 900 : 2400)
+        ..repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -466,37 +551,99 @@ class _WifiWavesState extends State<_WifiWaves> with SingleTickerProviderStateMi
   }
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: const Size(150, 110), painter: _WifiPainter(_c));
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 118,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            bottom: 24,
+            child: CustomPaint(painter: _FlowPainter(_c, widget.busy)),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: const [
+              _HeroNode(icon: Icons.king_bed_rounded, label: 'Mattress', colors: [AppColors.lavender, AppColors.violet], led: true),
+              _HeroNode(icon: Icons.wifi_rounded, label: 'Wi-Fi', colors: [AppColors.sky, AppColors.violet]),
+              _HeroNode(icon: Icons.cloud_done_rounded, label: 'NUVIA', colors: [AppColors.lilac, AppColors.pink]),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _WifiPainter extends CustomPainter {
-  _WifiPainter(this.a) : super(repaint: a);
+class _HeroNode extends StatelessWidget {
+  const _HeroNode({required this.icon, required this.label, required this.colors, this.led = false});
+  final IconData icon;
+  final String label;
+  final List<Color> colors;
+  final bool led;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 84,
+      child: Column(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
+                  boxShadow: [BoxShadow(color: colors.last.withValues(alpha: 0.45), blurRadius: 24, spreadRadius: -4)],
+                ),
+                child: Icon(icon, color: Colors.white, size: 32),
+              ),
+              if (led) const Positioned(right: 4, top: 4, child: _BlinkingLed(size: 12)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(label, style: AppText.body(12, color: AppColors.textMid, weight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
+class _FlowPainter extends CustomPainter {
+  _FlowPainter(this.a, this.busy) : super(repaint: a);
   final Animation<double> a;
+  final bool busy;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width / 2, size.height * 0.9);
-    canvas.drawCircle(c, 8, Paint()..color = Colors.white);
-    for (var i = 1; i <= 3; i++) {
-      final lit = ((a.value * 4) - i).clamp(0.0, 1.0).toDouble();
-      final on = a.value * 4 >= i;
-      canvas.drawArc(
-        Rect.fromCircle(center: c, radius: 26.0 * i),
-        math.pi * 1.22,
-        math.pi * 0.56,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 9
-          ..strokeCap = StrokeCap.round
-          ..color = on ? Color.lerp(Colors.white24, Colors.white, lit)! : Colors.white24,
-      );
+    // Node centres sit at 42 px from each edge and in the middle.
+    const y = 36.0;
+    final xs = [42.0, size.width / 2, size.width - 42];
+    final track = Paint()
+      ..color = Colors.white.withValues(alpha: 0.12)
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (var s = 0; s < 2; s++) {
+      final x0 = xs[s] + 44, x1 = xs[s + 1] - 44;
+      if (x1 <= x0) continue;
+      canvas.drawLine(Offset(x0, y), Offset(x1, y), track);
+      for (var i = 0; i < 3; i++) {
+        final k = (a.value + i / 3 + s * 0.17) % 1;
+        final fade = math.sin(k * math.pi);
+        canvas.drawCircle(
+          Offset(x0 + (x1 - x0) * k, y),
+          busy ? 3.4 : 2.8,
+          Paint()..color = (s == 0 ? AppColors.sky : AppColors.lilac).withValues(alpha: (busy ? 1.0 : 0.85) * fade),
+        );
+      }
     }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _FlowPainter old) => old.busy != busy;
 }
 
 /// Success badge with radiating sensor-coloured particles.

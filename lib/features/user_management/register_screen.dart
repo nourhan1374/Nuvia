@@ -467,8 +467,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   // ───────────── Step 3 · choose a mode ─────────────
   Widget _modeStep() {
-    final modes = ref.watch(userModesProvider); // Doctor mode is for doctor accounts only
-    // Nine modes don't fit on a phone, so the list scrolls and Continue stays
+    // Doctor mode is for doctor accounts only, and Standard isn't offered at
+    // sign-up: new users pick the program that fits them.
+    final modes = ref.watch(userModesProvider).where((m) => m.id != 'standard').toList();
+    // The modes don't all fit on a phone, so the list scrolls and Continue stays
     // pinned below it (it used to sit after the last mode, off-screen).
     return Column(
       children: [
