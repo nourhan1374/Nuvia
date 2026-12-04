@@ -96,3 +96,22 @@ DeviceVoice? pickGirlVoice(List<DeviceVoice> voices) {
   }
   return null;
 }
+
+/// English voices installed on this device, sorted by name.
+Future<List<DeviceVoice>> englishVoices(FlutterTts tts) async {
+  final raw = await tts.getVoices;
+  final voices = <DeviceVoice>[];
+  if (raw is List) {
+    for (final v in raw) {
+      if (v is Map) {
+        final name = v['name']?.toString();
+        final locale = v['locale']?.toString();
+        if (name != null && locale != null && locale.toLowerCase().startsWith('en')) {
+          voices.add(DeviceVoice(name, locale));
+        }
+      }
+    }
+  }
+  voices.sort((a, b) => a.name.compareTo(b.name));
+  return voices;
+}
