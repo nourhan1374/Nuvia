@@ -47,6 +47,13 @@ class ApiClient {
     return res.data as List<dynamic>;
   }
 
+  /// Sends a sleep report to the user's doctor. [body] comes from
+  /// `reportRequestBody` in shared_reports.dart.
+  Future<Map<String, dynamic>> sendReport(Map<String, Object?> body) async {
+    final res = await _dio.post('/reports', data: body);
+    return (res.data as Map<String, dynamic>?) ?? const {};
+  }
+
   // ── Module 4: Modes
   Future<void> saveMode(String modeId, Map<String, dynamic> prefs) =>
       _dio.put('/users/me/mode', data: {'mode': modeId, ...prefs});

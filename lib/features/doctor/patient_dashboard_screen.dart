@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/export/csv_export.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
@@ -13,6 +14,7 @@ import '../../core/widgets/score_ring.dart';
 import '../../core/widgets/starfield_background.dart';
 import 'doctor_charts.dart';
 import 'doctor_chat.dart';
+import 'doctor_csv.dart';
 import 'doctor_data.dart';
 import 'doctor_state.dart';
 import 'doctor_widgets.dart';
@@ -1400,7 +1402,11 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
         Icons.table_chart_rounded,
         'Raw nightly data (CSV)',
         'All ${p.nights.length} nights, every sensor',
-        () => done('CSV export for ${p.name} is ready'),
+        () {
+          if (sheet != null) Navigator.pop(sheet);
+          final slug = p.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+          showCsvSheet(context, fileName: csvFileName('patient-$slug'), csv: patientNightsCsv(p));
+        },
       ),
       _PdReportRow(
         Icons.send_rounded,

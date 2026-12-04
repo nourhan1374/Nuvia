@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/providers.dart';
+import '../../core/api/shared_reports.dart';
+import '../../core/export/csv_export.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
@@ -309,7 +311,14 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
     );
     final dayLabels = [for (var d = 13; d >= 0; d--) '${dayAgo(d).day}'];
 
+    final reports = ref.watch(sharedReportsProvider);
+
     return [
+      // Reports patients sent from their app
+      if (reports.isNotEmpty) ...[
+        FadeSlideIn(delay: stagger(0), child: _SharedReportsCard(reports)),
+        const SizedBox(height: 14),
+      ],
       // Morning brief
       FadeSlideIn(
         delay: stagger(0),
@@ -1278,4 +1287,59 @@ void _showInviteSheet(BuildContext context) {
       ),
     ),
   );
+}
+
+/// Reports sleepers sent with "Send to doctor". Tap one to open its data.
+class _SharedReportsCard extends ConsumerWidget {
+  const _SharedReportsCard(this.reports);
+  final List<SharedReport> reports;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unread = reports.where((r) => !r.opened).length;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const IconBubble(Icons.inbox_rounded, color: AppColors.sky, size: 34),
+            const SizedBox(width: 10),
+            Expanded(child: Text('Reports from patients', style: AppText.display(16))),
+            if (unread > 0) ChipTag('$unread new', color: AppColors.sky),
+          ]),
+          const SizedBox(height: 8),
+          for (final r in reports.take(5))
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                ref.read(sharedReportsProvider.notifier).markOpened(r.id);
+                showCsvSheet(context, fileName: r.fileName, csv: r.csv);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                child: Row(children: [
+                  Icon(r.opened ? Icons.description_outlined : Icons.description_rounded,
+                      color: r.opened ? AppColors.textLow : AppColors.sky, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(r.patientName,
+                          style: AppText.body(14, color: AppColors.textHi, weight: r.opened ? FontWeight.w500 : FontWeight.w700)),
+                      Text(
+                        '${r.rangeLabel}: score ${r.summary.avgScore}, ${r.summary.sleepLabel} asleep, '
+                        '${r.summary.avgHeartRate} bpm, ${r.summary.avgBreathing} breaths/min',
+                        style: AppText.body(12),
+                      ),
+                    ]),
+                  ),
+                  Text('${two(r.sentAt.hour)}:${two(r.sentAt.minute)}', style: AppText.body(12)),
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.textLow),
+                ]),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
