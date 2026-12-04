@@ -5,7 +5,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/common.dart';
 import '../../../../core/widgets/glass_card.dart';
-import '../../../../core/widgets/motion.dart';
 import '../mode_content.dart';
 import 'hub_item_sheet.dart';
 
@@ -129,55 +128,3 @@ class HubListTile extends StatelessWidget {
   }
 }
 
-class HubPickCard extends StatelessWidget {
-  const HubPickCard({super.key, required this.item, required this.mode});
-  final HubItem item;
-  final SleepMode mode;
-
-  @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      onTap: () => showHubItemSheet(context, item, mode),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          gradient: LinearGradient(
-            colors: [mode.colors.first.withValues(alpha: 0.5), mode.colors.last.withValues(alpha: 0.25)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-        ),
-        child: Row(
-          children: [
-            Floating(
-              amplitude: 3,
-              period: const Duration(seconds: 5),
-              child: Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.2)),
-                child: Icon(item.icon, color: Colors.white, size: 28),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text("TONIGHT'S PICK", style: AppText.label.copyWith(color: Colors.white70)),
-                  const SizedBox(height: 3),
-                  Text(item.title, style: AppText.display(17, height: 1.25)),
-                  const SizedBox(height: 3),
-                  Text('${item.subtitle} · ${item.meta}', style: AppText.body(12, color: Colors.white70)),
-                ],
-              ),
-            ),
-            const Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 34),
-          ],
-        ),
-      ),
-    );
-  }
-}
