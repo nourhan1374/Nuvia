@@ -69,7 +69,6 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
     };
 
     return StarfieldBackground(
-      animate: false, // still sky keeps this data-heavy screen light
       showClouds: false,
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -101,7 +100,12 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
                 padding: EdgeInsets.fromLTRB(20, 8, 20, bottom + 28),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    for (var i = 0; i < content.length; i++) content[i],
+                    for (var i = 0; i < content.length; i++)
+                      FadeSlideIn(
+                        key: ValueKey('$_tab-$_range-$_flaggedOnly-$i'),
+                        delay: stagger(i < 6 ? i : 6, base: 20, step: 50),
+                        child: content[i],
+                      ),
                   ]),
                 ),
               ),
@@ -169,7 +173,6 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
                     ),
                     const SizedBox(width: 8),
                     ScoreRing(
-                      duration: const Duration(milliseconds: 450),
                       value: p.riskScore / 100,
                       size: 60,
                       stroke: 6,
@@ -196,8 +199,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
                       if (alerts > 0)
                         ChipTag('$alerts open alert${alerts == 1 ? '' : 's'}',
                             color: AppColors.coral, icon: Icons.notifications_active_rounded),
-                      if (visit != null)
-                        ChipTag(visitLabel(visit), color: AppColors.lavender, icon: Icons.event_rounded),
+                      if (visit != null) ChipTag(visitLabel(visit), color: AppColors.lavender, icon: Icons.event_rounded),
                     ],
                   ),
                 ),
@@ -276,7 +278,6 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
             Row(
               children: [
                 ScoreRing(
-                  duration: const Duration(milliseconds: 450),
                   value: p.avgScore / 100,
                   size: 104,
                   stroke: 9,
@@ -443,7 +444,8 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
           children: [
             InfoRow('Age · sex', '${p.age} · ${p.sex}'),
             if (p.heightCm > 0) InfoRow('Height · weight', '${p.heightCm} cm · ${p.weightKg} kg'),
-            if (p.bmi > 0) InfoRow('BMI', p.bmi.toStringAsFixed(1), valueColor: p.bmi >= 30 ? AppColors.amber : null),
+            if (p.bmi > 0)
+              InfoRow('BMI', p.bmi.toStringAsFixed(1), valueColor: p.bmi >= 30 ? AppColors.amber : null),
             if (p.phone.isNotEmpty) InfoRow('Phone', p.phone),
             if (p.sharedSince != null) InfoRow('Sharing since', shortDate(p.sharedSince!)),
             InfoRow('Sleep goal', '${p.goalHours.toStringAsFixed(0)} h per night'),
@@ -490,6 +492,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
           Expanded(child: _PdSmallKpi('Latency', '${a((n) => n.latencyMin).round()} min', AppColors.lavender)),
         ],
       ),
+
       const SectionHeader('Sleep duration'),
       GlassCard(
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 10),
@@ -510,6 +513,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
           ],
         ),
       ),
+
       const SectionHeader('Sleep stages'),
       GlassCard(
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
@@ -531,6 +535,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
           ],
         ),
       ),
+
       const SectionHeader('Sleep schedule'),
       GlassCard(
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
@@ -554,6 +559,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
           ],
         ),
       ),
+
       const SectionHeader('Efficiency & time to fall asleep'),
       GlassCard(
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
@@ -564,16 +570,13 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
             const SizedBox(height: 6),
             TrendChart(
               key: ValueKey('eff$k'),
-              series: [
-                TrendSeries('Efficiency', [for (final n in asc) n.efficiency.toDouble()], AppColors.sky, fill: true)
-              ],
+              series: [TrendSeries('Efficiency', [for (final n in asc) n.efficiency.toDouble()], AppColors.sky, fill: true)],
               labels: labels,
               height: 130,
               thresholds: const [ChartThreshold(85, AppColors.mint, 'Target 85')],
             ),
             const SizedBox(height: 14),
-            Text('Time to fall asleep (min)',
-                style: AppText.body(12, color: AppColors.textHi, weight: FontWeight.w600)),
+            Text('Time to fall asleep (min)', style: AppText.body(12, color: AppColors.textHi, weight: FontWeight.w600)),
             const SizedBox(height: 6),
             NightBars(
               key: ValueKey('lat$k'),
@@ -585,6 +588,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
           ],
         ),
       ),
+
       const SectionHeader('Awakenings & bed exits'),
       GlassCard(
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
@@ -630,6 +634,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
 
     return [
       _rangePicker(w.length, days),
+
       const SectionHeader('Heart rate'),
       GlassCard(
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
@@ -646,9 +651,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
             const SizedBox(height: 12),
             TrendChart(
               key: ValueKey('hr$k'),
-              series: [
-                TrendSeries('Average', [for (final n in asc) n.heartRate.toDouble()], AppColors.coral)
-              ],
+              series: [TrendSeries('Average', [for (final n in asc) n.heartRate.toDouble()], AppColors.coral)],
               bandLow: [for (final n in asc) n.hrMin.toDouble()],
               bandHigh: [for (final n in asc) n.hrMax.toDouble()],
               bandColor: AppColors.coral,
@@ -661,6 +664,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
           ],
         ),
       ),
+
       const SectionHeader('Breathing'),
       GlassCard(
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
@@ -675,14 +679,11 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
               ],
             ),
             const SizedBox(height: 12),
-            Text('Breathing disturbances per hour',
-                style: AppText.body(12, color: AppColors.textHi, weight: FontWeight.w600)),
+            Text('Breathing disturbances per hour', style: AppText.body(12, color: AppColors.textHi, weight: FontWeight.w600)),
             const SizedBox(height: 6),
             TrendChart(
               key: ValueKey('rdi$k'),
-              series: [
-                TrendSeries('Disturbances', [for (final n in asc) n.rdi], AppColors.amber, fill: true)
-              ],
+              series: [TrendSeries('Disturbances', [for (final n in asc) n.rdi], AppColors.amber, fill: true)],
               labels: labels,
               minY: 0,
               thresholds: const [
@@ -696,9 +697,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
             const SizedBox(height: 6),
             TrendChart(
               key: ValueKey('resp$k'),
-              series: [
-                TrendSeries('Rate', [for (final n in asc) n.respiration.toDouble()], AppColors.sky)
-              ],
+              series: [TrendSeries('Rate', [for (final n in asc) n.respiration.toDouble()], AppColors.sky)],
               labels: labels,
               height: 120,
               thresholds: const [ChartThreshold(12, AppColors.textLow), ChartThreshold(20, AppColors.textLow, '20')],
@@ -711,6 +710,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
           ],
         ),
       ),
+
       const SectionHeader('Snoring & coughing'),
       GlassCard(
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
@@ -742,6 +742,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
           ],
         ),
       ),
+
       const SectionHeader('Movement'),
       GlassCard(
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
@@ -750,9 +751,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
           children: [
             TrendChart(
               key: ValueKey('move$k'),
-              series: [
-                TrendSeries('Restlessness', [for (final n in asc) n.movement.toDouble()], AppColors.amber, fill: true)
-              ],
+              series: [TrendSeries('Restlessness', [for (final n in asc) n.movement.toDouble()], AppColors.amber, fill: true)],
               labels: labels,
               height: 120,
               minY: 0,
@@ -764,17 +763,17 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
           ],
         ),
       ),
+
       const SectionHeader('Bedroom environment'),
       Row(
         children: [
           Expanded(
-            child: _PdEnvTile(Icons.thermostat_rounded, 'Temperature', '${temp.toStringAsFixed(1)}°C', '18–23 °C ideal',
-                temp >= 18 && temp <= 23),
+            child: _PdEnvTile(Icons.thermostat_rounded, 'Temperature', '${temp.toStringAsFixed(1)}°C',
+                '18–23 °C ideal', temp >= 18 && temp <= 23),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: _PdEnvTile(
-                Icons.water_drop_rounded, 'Humidity', '${hum.round()}%', '40–60% ideal', hum >= 40 && hum <= 60),
+            child: _PdEnvTile(Icons.water_drop_rounded, 'Humidity', '${hum.round()}%', '40–60% ideal', hum >= 40 && hum <= 60),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -846,9 +845,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
     // ── Timeline of everything that happened.
     final events = <(DateTime, IconData, Color, String, String)>[];
     final visit = nextVisitOf(ref, p);
-    if (visit != null) {
-      events.add((visit, Icons.event_rounded, AppColors.lavender, 'Upcoming visit', visitLabel(visit)));
-    }
+    if (visit != null) events.add((visit, Icons.event_rounded, AppColors.lavender, 'Upcoming visit', visitLabel(visit)));
     for (final a in p.alertsWith(th)) {
       events.add((a.date, a.icon, a.level.color, a.title, a.detail));
     }
@@ -869,8 +866,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
       }
     }
     if (p.sharedSince != null) {
-      events.add(
-          (p.sharedSince!, Icons.share_rounded, AppColors.mint, 'Started sharing data', p.consentScopes.join(' · ')));
+      events.add((p.sharedSince!, Icons.share_rounded, AppColors.mint, 'Started sharing data', p.consentScopes.join(' · ')));
     }
     events.sort((a, b) => b.$1.compareTo(a.$1));
     final shown = events.take(14).toList();
@@ -1039,8 +1035,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
               max: 25,
               divisions: 20,
               unit: ' /h',
-              onChanged: (v) =>
-                  _setThresholds(p, th.copyWith(rdiWarn: v, rdiCritical: math.max(th.rdiCritical, v + 5))),
+              onChanged: (v) => _setThresholds(p, th.copyWith(rdiWarn: v, rdiCritical: math.max(th.rdiCritical, v + 5))),
             ),
             _PdSlider(
               label: 'Breathing · critical at',
@@ -1241,6 +1236,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
           ],
         ),
       ),
+
       SectionHeader('Care plan', action: plan.isEmpty ? null : '$done of ${plan.length} done'),
       GlassCard(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -1303,6 +1299,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
           ],
         ),
       ),
+
       SectionHeader('Clinical notes', action: 'Add note', onAction: () => _addNote(p)),
       if (notes.isEmpty)
         GlassCard(child: Text('No notes yet.', style: AppText.body(13.5)))
@@ -1329,6 +1326,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
               ),
             ),
           ),
+
       const SectionHeader('Reports'),
       GlassCard(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -1353,8 +1351,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
 
   void _togglePin(DoctorPatient p, bool pinned) {
     ref.read(pinnedPatientsProvider.notifier).update((s) => pinned ? ({...s}..remove(p.id)) : {...s, p.id});
-    showNuviaSnack(context, pinned ? 'Unpinned ${p.name}' : 'Pinned ${p.name} to your list',
-        icon: Icons.push_pin_rounded);
+    showNuviaSnack(context, pinned ? 'Unpinned ${p.name}' : 'Pinned ${p.name} to your list', icon: Icons.push_pin_rounded);
   }
 
   Future<void> _addNote(DoctorPatient p) async {
@@ -1439,7 +1436,6 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
 
   Widget _locked() {
     return StarfieldBackground(
-      animate: false, // still sky keeps this data-heavy screen light
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
@@ -1531,8 +1527,7 @@ class _PdQuickAction extends StatelessWidget {
 }
 
 class _PdStat extends StatelessWidget {
-  const _PdStat(this.label, this.value, this.suffix, this.color,
-      {this.decimals = 0, this.delta, this.goodWhenUp = true});
+  const _PdStat(this.label, this.value, this.suffix, this.color, {this.decimals = 0, this.delta, this.goodWhenUp = true});
   final String label;
   final double value;
   final String suffix;

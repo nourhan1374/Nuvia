@@ -93,7 +93,6 @@ class _DoctorChatScreenState extends ConsumerState<DoctorChatScreen> {
     if (thread.typing) entries.add(const _ChTyping());
 
     return StarfieldBackground(
-      animate: false, // still sky keeps this data-heavy screen light
       showClouds: false,
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -386,7 +385,6 @@ class _DoctorChatScreenState extends ConsumerState<DoctorChatScreen> {
 
   Widget _locked(DoctorPatient? p) {
     return StarfieldBackground(
-      animate: false, // still sky keeps this data-heavy screen light
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(

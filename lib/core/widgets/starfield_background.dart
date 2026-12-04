@@ -16,7 +16,6 @@ class StarfieldBackground extends StatefulWidget {
     this.intensity = 1,
     this.showClouds = true,
     this.cloudHeight = 0.24,
-    this.animate = true,
   });
 
   final Widget child;
@@ -24,10 +23,6 @@ class StarfieldBackground extends StatefulWidget {
   final double intensity;
   final bool showClouds;
   final double cloudHeight; // fraction of the screen covered by clouds
-
-  /// False for a still sky. Used on the data-heavy doctor screens: on the web
-  /// every sky frame redraws the whole screen, charts and text included.
-  final bool animate;
 
   @override
   State<StarfieldBackground> createState() => _StarfieldBackgroundState();
@@ -69,9 +64,7 @@ class _StarfieldBackgroundState extends State<StarfieldBackground> with SingleTi
   void didChangeDependencies() {
     super.didChangeDependencies();
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    // Still when reduce motion is on, when there are no clouds to drift, or when
-    // the screen asks for a still sky (the data-heavy doctor screens).
-    final animate = widget.animate && widget.showClouds && !reduceMotion;
+    final animate = widget.showClouds && !reduceMotion;
     if (!animate) {
       if (_ticker.isActive) _ticker.stop();
     } else if (!_ticker.isActive) {

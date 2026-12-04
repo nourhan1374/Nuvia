@@ -68,7 +68,6 @@ class DoctorProfileScreen extends ConsumerWidget {
     void back() => context.canPop() ? context.pop() : context.go('/doctor');
 
     return StarfieldBackground(
-      animate: false, // still sky keeps this data-heavy screen light
       showClouds: false,
       child: Scaffold(
         backgroundColor: Colors.transparent,
