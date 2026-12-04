@@ -1,9 +1,13 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api/providers.dart';
 import '../../../core/api/shared_reports.dart';
 import '../../../core/export/csv_export.dart';
+import '../../../core/export/deliver_file.dart';
+import '../../../core/export/pdf_reports.dart';
 import '../../../core/export/sleep_csv.dart';
 import '../../../core/models/sleep_night.dart';
 import '../../../core/theme/app_colors.dart';
@@ -11,9 +15,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/glass_card.dart';
 
-/// Export / share sheet. CSV builds a real file from the recorded nights and
-/// "Send to doctor" delivers the same nights to the doctor dashboard. PDF and
-/// image are still simulated (plug in the `pdf` package for a real PDF).
+/// Export / share sheet, all from the recorded nights: a PDF report, CSV data
+/// and "Send to doctor" (appears on the doctor dashboard).
+/// Files download on the web and open the share sheet on phones.
 ///
 /// [range] starts on the History view the user came from:
 /// 0 last night, 1 seven days, 2 thirty days.
@@ -38,14 +42,14 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
   bool _loading = false;
   String? _error;
   bool _done = false;
+  String? _doneNote; // where the file went, e.g. "Saved to your Downloads as ..."
 
   static const _formats = [
     (Icons.picture_as_pdf_rounded, 'PDF report', 'Charts and summary', AppColors.coral),
     (Icons.table_chart_rounded, 'CSV data', 'Every night, every sensor', AppColors.teal),
     (Icons.medical_services_rounded, 'Send to doctor', 'Appears on their NUVIA dashboard', AppColors.sky),
-    (Icons.image_rounded, 'Share image', 'A summary card for friends', AppColors.lavender),
   ];
-  static const _actions = ['Create PDF', 'Create CSV', 'Send to doctor', 'Create image'];
+  static const _actions = ['Create PDF', 'Create CSV', 'Send to doctor'];
   static const _rangeLabels = ['Last night', 'Last 7 days', 'Last 30 days'];
   static const _rangeFiles = ['sleep-last-night', 'sleep-7-days', 'sleep-30-days'];
 
@@ -58,14 +62,41 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
         return _exportCsv();
       case 2:
         return _sendToDoctor();
+      case 0:
+        final user = ref.read(userProvider);
+        return _deliver(
+          () => sleepReportPdf(
+            name: '${user.firstName} ${user.lastName}'.trim(),
+            rangeLabel: _rangeLabels[_range],
+            nights: _nights,
+          ),
+          fileName: datedFileName(_rangeFiles[_range], 'pdf'),
+          mimeType: 'application/pdf',
+        );
     }
+  }
+
+  /// Builds a file (the PDF) and hands it over: a download on the web,
+  /// the share sheet on phones.
+  Future<void> _deliver(Future<Uint8List> Function() build, {required String fileName, required String mimeType}) async {
     setState(() => _loading = true);
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
-      _done = true;
-    });
+    try {
+      final bytes = await build();
+      if (!mounted) return;
+      final note = await deliverFile(context, fileName: fileName, bytes: bytes, mimeType: mimeType);
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _doneNote = note;
+        _done = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = "The file couldn't be created. Try again.";
+      });
+    }
   }
 
   /// Builds the CSV for the chosen range and opens it in the preview sheet.
@@ -260,12 +291,12 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
           ),
         ),
         const SizedBox(height: 16),
-        Text(toDoctor ? 'Sent to your doctor' : 'Report ready', style: AppText.display(22)),
+        Text(toDoctor ? 'Sent to your doctor' : 'PDF ready', style: AppText.display(22)),
         const SizedBox(height: 6),
         Text(
           toDoctor
               ? '${_rangeLabels[_range]} is now on their NUVIA dashboard.'
-              : '${_formats[_format].$2}, ${_rangeLabels[_range].toLowerCase()}',
+              : _doneNote ?? '${_formats[_format].$2}, ${_rangeLabels[_range].toLowerCase()}',
           textAlign: TextAlign.center,
           style: AppText.body(14),
         ),
