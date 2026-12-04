@@ -10,7 +10,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/glass_card.dart';
-import '../../core/widgets/motion.dart';
 import '../../core/widgets/starfield_background.dart';
 import 'doctor_charts.dart';
 import 'doctor_chat.dart';
@@ -76,6 +75,7 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
     final name = user.lastName.trim().isEmpty ? user.firstName.trim() : user.lastName.trim();
 
     return StarfieldBackground(
+      animate: false, // still sky keeps this data-heavy screen light
       showClouds: false,
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -153,19 +153,17 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
 
               // ── Tab body
               Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 280),
-                  child: ListView(
-                    key: ValueKey(_tab),
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                    children: switch (_tab) {
-                      0 => _overview(shared, pending, open, visits, unreadMsgs),
-                      1 => _patients(all, pinned, open),
-                      2 => _alerts(open, reviewed),
-                      3 => _messages(shared, chats),
-                      _ => _schedule(visits, shared, pending),
-                    },
-                  ),
+                // Switches instantly: a cross-fade drew both tabs at once.
+                child: ListView(
+                  key: ValueKey(_tab), // each tab starts at the top
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  children: switch (_tab) {
+                    0 => _overview(shared, pending, open, visits, unreadMsgs),
+                    1 => _patients(all, pinned, open),
+                    2 => _alerts(open, reviewed),
+                    3 => _messages(shared, chats),
+                    _ => _schedule(visits, shared, pending),
+                  },
                 ),
               ),
 
@@ -278,7 +276,8 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
       if (criticalNames.isNotEmpty) 'Review critical alerts for ${criticalNames.join(' and ')}',
       if (unreadMsgs > 0) 'Reply to $unreadMsgs unread message${unreadMsgs == 1 ? '' : 's'}',
       if (today > 0) 'Prepare for $today visit${today == 1 ? '' : 's'} today',
-      if (pending.isNotEmpty) 'Send a reminder to ${pending.length} patient${pending.length == 1 ? '' : 's'} waiting to consent',
+      if (pending.isNotEmpty)
+        'Send a reminder to ${pending.length} patient${pending.length == 1 ? '' : 's'} waiting to consent',
     ];
 
     final String headline;
@@ -316,259 +315,252 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
     return [
       // Reports patients sent from their app
       if (reports.isNotEmpty) ...[
-        FadeSlideIn(delay: stagger(0), child: _SharedReportsCard(reports)),
+        _SharedReportsCard(reports),
         const SizedBox(height: 14),
       ],
       // Morning brief
-      FadeSlideIn(
-        delay: stagger(0),
-        child: GlassCard(
-          gradient: LinearGradient(
-            colors: [AppColors.teal.withValues(alpha: 0.22), AppColors.violet.withValues(alpha: 0.12)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const PulsingDot(color: AppColors.mint),
-                  const SizedBox(width: 8),
-                  Text('MORNING BRIEF', style: AppText.label.copyWith(color: AppColors.mint)),
-                  const Spacer(),
-                  Text(niceDate(DateTime.now()), style: AppText.body(11.5, color: AppColors.textLow)),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(headline, style: AppText.display(16.5, height: 1.35)),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: _BriefStat('$synced/${shared.length}', 'synced', Icons.cloud_done_rounded, AppColors.sky),
-                  ),
-                  Expanded(child: _BriefStat('$critical', 'critical alerts', Icons.error_rounded, AppColors.coral)),
-                  Expanded(
-                    child: Pressable(
-                      onTap: () => setState(() => _tab = 3),
-                      child: _BriefStat('$unreadMsgs', 'unread messages', Icons.forum_rounded, AppColors.teal),
-                    ),
-                  ),
-                  Expanded(child: _BriefStat('$today', 'visits today', Icons.event_rounded, AppColors.lavender)),
-                ],
-              ),
-            ],
-          ),
+      GlassCard(
+        gradient: LinearGradient(
+          colors: [AppColors.teal.withValues(alpha: 0.22), AppColors.violet.withValues(alpha: 0.12)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
-      ),
-      const SizedBox(height: 12),
-
-      // Assistant summary
-      FadeSlideIn(
-        delay: stagger(1),
-        child: GlassCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const CardTitle(
-                'Assistant summary',
-                icon: Icons.auto_awesome_rounded,
-                subtitle: 'Generated from shared sensor data · always verify',
-              ),
-              if (focus.isEmpty)
-                Text('No patient needs extra attention today.', style: AppText.body(13))
-              else
-                for (final p in focus)
-                  Pressable(
-                    onTap: () => openPatient(context, p),
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            margin: const EdgeInsets.only(top: 6, right: 10),
-                            decoration: BoxDecoration(color: p.risk.color, shape: BoxShape.circle),
-                          ),
-                          Expanded(
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: '${p.name.split(' ').first}: ',
-                                    style: AppText.body(13, color: AppColors.textHi, weight: FontWeight.w700),
-                                  ),
-                                  TextSpan(
-                                    text: [for (final f in p.findings.take(2)) _lc(f.title)].join('; '),
-                                    style: AppText.body(13, color: AppColors.textMid),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              if (steps.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.lavender.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.lavender.withValues(alpha: 0.2)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('SUGGESTED NEXT STEPS', style: AppText.label.copyWith(color: AppColors.lavender)),
-                      const SizedBox(height: 6),
-                      for (var i = 0; i < steps.length; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 3),
-                          child: Text('${i + 1}. ${steps[i]}', style: AppText.body(12.5, color: AppColors.textHi)),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: 12),
-
-      // KPIs
-      FadeSlideIn(
-        delay: stagger(1),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Expanded(
-                  child: KpiTile(
-                    label: 'Active patients',
-                    value: shared.length.toDouble(),
-                    icon: Icons.groups_rounded,
-                    color: AppColors.sky,
-                    caption: '${pending.length} awaiting consent',
-                    onTap: () => setState(() {
-                      _tab = 1;
-                      _filter = 0;
-                    }),
-                  ),
+                Container( // still dot: a pulse here repainted the whole dashboard 60 times a second
+                width: 8,
+                height: 8,
+                margin: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.mint,
+                  boxShadow: [BoxShadow(color: AppColors.mint.withValues(alpha: 0.6), blurRadius: 8)],
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: KpiTile(
-                    label: 'High risk',
-                    value: high.toDouble(),
-                    icon: Icons.priority_high_rounded,
-                    color: AppColors.coral,
-                    caption: '${counts[RiskLevel.moderate] ?? 0} moderate',
-                    onTap: () => setState(() {
-                      _tab = 1;
-                      _filter = 1;
-                    }),
-                  ),
-                ),
+              ),
+                const SizedBox(width: 8),
+                Text('MORNING BRIEF', style: AppText.label.copyWith(color: AppColors.mint)),
+                const Spacer(),
+                Text(niceDate(DateTime.now()), style: AppText.body(11.5, color: AppColors.textLow)),
               ],
             ),
             const SizedBox(height: 10),
+            Text(headline, style: AppText.display(16.5, height: 1.35)),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
-                  child: KpiTile(
-                    label: 'Open alerts',
-                    value: open.length.toDouble(),
-                    icon: Icons.notifications_active_rounded,
-                    color: AppColors.amber,
-                    caption: '$critical critical',
-                    onTap: () => setState(() {
-                      _tab = 2;
-                      _alertView = 0;
-                    }),
-                  ),
+                  child: _BriefStat('$synced/${shared.length}', 'synced', Icons.cloud_done_rounded, AppColors.sky),
                 ),
-                const SizedBox(width: 10),
+                Expanded(child: _BriefStat('$critical', 'critical alerts', Icons.error_rounded, AppColors.coral)),
                 Expanded(
-                  child: KpiTile(
-                    label: 'Cohort sleep score',
-                    value: week,
-                    icon: Icons.insights_rounded,
-                    color: AppColors.teal,
-                    caption: '7-night average',
-                    delta: prevWeek == 0 ? null : week - prevWeek,
+                  child: Pressable(
+                    onTap: () => setState(() => _tab = 3),
+                    child: _BriefStat('$unreadMsgs', 'unread messages', Icons.forum_rounded, AppColors.teal),
                   ),
                 ),
+                Expanded(child: _BriefStat('$today', 'visits today', Icons.event_rounded, AppColors.lavender)),
               ],
             ),
           ],
         ),
       ),
+      const SizedBox(height: 12),
 
-      // Risk stratification
-      const SectionHeader('Risk stratification'),
-      FadeSlideIn(
-        delay: stagger(2),
-        child: GlassCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              RiskBar(counts: counts, height: 14),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 16,
-                runSpacing: 8,
-                children: [
-                  for (final l in RiskLevel.values) DoctorLegend(l.color, l.label, value: '${counts[l] ?? 0}'),
-                ],
+      // Assistant summary
+      GlassCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const CardTitle(
+              'Assistant summary',
+              icon: Icons.auto_awesome_rounded,
+              subtitle: 'Generated from shared sensor data · always verify',
+            ),
+            if (focus.isEmpty)
+              Text('No patient needs extra attention today.', style: AppText.body(13))
+            else
+              for (final p in focus)
+                Pressable(
+                  onTap: () => openPatient(context, p),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          margin: const EdgeInsets.only(top: 6, right: 10),
+                          decoration: BoxDecoration(color: p.risk.color, shape: BoxShape.circle),
+                        ),
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: '${p.name.split(' ').first}: ',
+                                  style: AppText.body(13, color: AppColors.textHi, weight: FontWeight.w700),
+                                ),
+                                TextSpan(
+                                  text: [for (final f in p.findings.take(2)) _lc(f.title)].join('; '),
+                                  style: AppText.body(13, color: AppColors.textMid),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            if (steps.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.lavender.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.lavender.withValues(alpha: 0.2)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('SUGGESTED NEXT STEPS', style: AppText.label.copyWith(color: AppColors.lavender)),
+                    const SizedBox(height: 6),
+                    for (var i = 0; i < steps.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text('${i + 1}. ${steps[i]}', style: AppText.body(12.5, color: AppColors.textHi)),
+                      ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                "Risk combines last week's sleep score, breathing disturbances, alerts, trend and missing nights.",
-                style: AppText.body(11.5, color: AppColors.textLow),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+
+      // KPIs
+      Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: KpiTile(
+                  label: 'Active patients',
+                  value: shared.length.toDouble(),
+                  icon: Icons.groups_rounded,
+                  color: AppColors.sky,
+                  caption: '${pending.length} awaiting consent',
+                  onTap: () => setState(() {
+                    _tab = 1;
+                    _filter = 0;
+                  }),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: KpiTile(
+                  label: 'High risk',
+                  value: high.toDouble(),
+                  icon: Icons.priority_high_rounded,
+                  color: AppColors.coral,
+                  caption: '${counts[RiskLevel.moderate] ?? 0} moderate',
+                  onTap: () => setState(() {
+                    _tab = 1;
+                    _filter = 1;
+                  }),
+                ),
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: KpiTile(
+                  label: 'Open alerts',
+                  value: open.length.toDouble(),
+                  icon: Icons.notifications_active_rounded,
+                  color: AppColors.amber,
+                  caption: '$critical critical',
+                  onTap: () => setState(() {
+                    _tab = 2;
+                    _alertView = 0;
+                  }),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: KpiTile(
+                  label: 'Cohort sleep score',
+                  value: week,
+                  icon: Icons.insights_rounded,
+                  color: AppColors.teal,
+                  caption: '7-night average',
+                  delta: prevWeek == 0 ? null : week - prevWeek,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+
+      // Risk stratification
+      const SectionHeader('Risk stratification'),
+      GlassCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            RiskBar(counts: counts, height: 14),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                for (final l in RiskLevel.values) DoctorLegend(l.color, l.label, value: '${counts[l] ?? 0}'),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              "Risk combines last week's sleep score, breathing disturbances, alerts, trend and missing nights.",
+              style: AppText.body(11.5, color: AppColors.textLow),
+            ),
+          ],
         ),
       ),
 
       // Cohort trend
       const SectionHeader('Cohort trend · 14 nights'),
-      FadeSlideIn(
-        delay: stagger(3),
-        child: GlassCard(
-          padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SegmentedPill(
-                options: const ['Score', 'Sleep', 'Breathing'],
-                index: _cohortMetric,
-                height: 38,
-                onChanged: (i) => setState(() => _cohortMetric = i),
-              ),
-              const SizedBox(height: 14),
-              Text(metricLabel, style: AppText.body(12, color: AppColors.textHi, weight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              TrendChart(
-                key: ValueKey('cohort-$_cohortMetric'),
-                series: [TrendSeries(metricLabel, metricValues, metricColor, fill: true)],
-                labels: dayLabels,
-                decimals: metricDecimals,
-                thresholds: metricLines,
-              ),
-              const SizedBox(height: 6),
-              Text('Average of all patients who recorded that night.',
-                  style: AppText.body(11, color: AppColors.textLow)),
-            ],
-          ),
+      GlassCard(
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SegmentedPill(
+              options: const ['Score', 'Sleep', 'Breathing'],
+              index: _cohortMetric,
+              height: 38,
+              onChanged: (i) => setState(() => _cohortMetric = i),
+            ),
+            const SizedBox(height: 14),
+            Text(metricLabel, style: AppText.body(12, color: AppColors.textHi, weight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            TrendChart(
+              key: ValueKey('cohort-$_cohortMetric'),
+              series: [TrendSeries(metricLabel, metricValues, metricColor, fill: true)],
+              labels: dayLabels,
+              decimals: metricDecimals,
+              thresholds: metricLines,
+            ),
+            const SizedBox(height: 6),
+            Text('Average of all patients who recorded that night.', style: AppText.body(11, color: AppColors.textLow)),
+          ],
         ),
       ),
 
@@ -583,10 +575,7 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
         }),
       ),
       for (var i = 0; i < priority.length && i < 4; i++)
-        FadeSlideIn(
-          delay: stagger(4 + i),
-          child: Padding(padding: const EdgeInsets.only(bottom: 10), child: PatientRowTile(patient: priority[i])),
-        ),
+        Padding(padding: const EdgeInsets.only(bottom: 10), child: PatientRowTile(patient: priority[i])),
 
       // Cohort table
       const SectionHeader('Cohort at a glance'),
@@ -727,10 +716,7 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
         GlassCard(child: Text('No patients match.', style: AppText.body(13.5)))
       else
         for (var i = 0; i < shown.length; i++)
-          FadeSlideIn(
-            delay: stagger(i < 8 ? i : 8),
-            child: Padding(padding: const EdgeInsets.only(bottom: 10), child: PatientRowTile(patient: shown[i])),
-          ),
+          Padding(padding: const EdgeInsets.only(bottom: 10), child: PatientRowTile(patient: shown[i])),
     ];
   }
 
@@ -815,14 +801,11 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
         )
       else
         for (var i = 0; i < shown.length; i++)
-          FadeSlideIn(
-            delay: stagger(i < 8 ? i : 8),
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: DoctorAlertTile(
-                alert: shown[i],
-                onReview: _alertView == 0 ? () => _review(shown[i]) : null,
-              ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: DoctorAlertTile(
+              alert: shown[i],
+              onReview: _alertView == 0 ? () => _review(shown[i]) : null,
             ),
           ),
     ];
@@ -871,10 +854,7 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
         GlassCard(child: Text('No conversations match.', style: AppText.body(13.5)))
       else
         for (var i = 0; i < list.length; i++)
-          FadeSlideIn(
-            delay: stagger(i < 8 ? i : 8),
-            child: Padding(padding: const EdgeInsets.only(bottom: 10), child: ConversationTile(patient: list[i])),
-          ),
+          Padding(padding: const EdgeInsets.only(bottom: 10), child: ConversationTile(patient: list[i])),
     ];
   }
 
@@ -977,8 +957,8 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
                     onTap: () => showNuviaSnack(context, 'Reminder sent to ${p.name}'),
                     child: Padding(
                       padding: const EdgeInsets.all(6),
-                      child: Text('Resend',
-                          style: AppText.body(12.5, color: AppColors.lavender, weight: FontWeight.w700)),
+                      child:
+                          Text('Resend', style: AppText.body(12.5, color: AppColors.lavender, weight: FontWeight.w700)),
                     ),
                   ),
                 ],
@@ -1158,7 +1138,8 @@ class _WeekStrip extends StatelessWidget {
             Expanded(
               child: Builder(builder: (context) {
                 final day = dayAgo(-d);
-                final n = visits.where((v) => v.$2.year == day.year && v.$2.month == day.month && v.$2.day == day.day).length;
+                final n =
+                    visits.where((v) => v.$2.year == day.year && v.$2.month == day.month && v.$2.day == day.day).length;
                 final isToday = d == 0;
                 return Container(
                   margin: const EdgeInsets.symmetric(horizontal: 2),
@@ -1323,7 +1304,8 @@ class _SharedReportsCard extends ConsumerWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(r.patientName,
-                          style: AppText.body(14, color: AppColors.textHi, weight: r.opened ? FontWeight.w500 : FontWeight.w700)),
+                          style: AppText.body(14,
+                              color: AppColors.textHi, weight: r.opened ? FontWeight.w500 : FontWeight.w700)),
                       Text(
                         '${r.rangeLabel}: score ${r.summary.avgScore}, ${r.summary.sleepLabel} asleep, '
                         '${r.summary.avgHeartRate} bpm, ${r.summary.avgBreathing} breaths/min',
