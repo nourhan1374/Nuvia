@@ -56,6 +56,14 @@ class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
   bool get _codeDone => _serial.text.trim().isNotEmpty;
   bool get _wifiDone => _ssid.text.trim().isNotEmpty && validateWifiPassword(_pass.text) == null;
 
+  /// How far the Mattress → Wi-Fi line is filled: grows with each character of
+  /// the mattress code, full at the length of a printed code (NV-ESP32-0381).
+  double get _codeProgress => (_serial.text.trim().length / 13).clamp(0.0, 1.0).toDouble();
+
+  /// How far the Wi-Fi → NUVIA line is filled: half with the network name,
+  /// full once the Wi-Fi details are complete.
+  double get _wifiProgress => _wifiDone ? 1 : (_ssid.text.trim().isNotEmpty ? 0.5 : 0);
+
   static const _results = [
     'Z-axis 1.002 g · noise 25 µg/√Hz',
     '4 / 4 zones responding',
@@ -190,7 +198,7 @@ class _DeviceSetupScreenState extends ConsumerState<DeviceSetupScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 18),
-            _PairingHero(busy: _connecting),
+            _PairingHero(busy: _connecting, code: _codeProgress, wifi: _wifiProgress),
             const SizedBox(height: 22),
             Text('Connect your mattress', style: AppText.display(26, weight: FontWeight.w700)),
             const SizedBox(height: 6),
@@ -529,8 +537,10 @@ class _SetupSection extends StatelessWidget {
 /// Mattress → Wi-Fi → NUVIA, with data dots flowing between them. The flow
 /// speeds up while connecting.
 class _PairingHero extends StatefulWidget {
-  const _PairingHero({required this.busy});
+  const _PairingHero({required this.busy, this.code = 0, this.wifi = 0});
   final bool busy;
+  final double code; // 0..1, fills the Mattress → Wi-Fi line
+  final double wifi; // 0..1, fills the Wi-Fi → NUVIA line
 
   @override
   State<_PairingHero> createState() => _PairingHeroState();
@@ -547,7 +557,7 @@ class _PairingHeroState extends State<_PairingHero> with SingleTickerProviderSta
     super.didUpdateWidget(old);
     if (old.busy != widget.busy) {
       _c.duration = Duration(milliseconds: widget.busy ? 900 : 2400);
-      if (_c.isAnimating) _c.repeat(); // stays still when "reduce motion" is on
+      // The shared clock reads the new duration on its next tick.
     }
   }
 
@@ -565,7 +575,13 @@ class _PairingHeroState extends State<_PairingHero> with SingleTickerProviderSta
         children: [
           Positioned.fill(
             bottom: 24,
-            child: CustomPaint(painter: _FlowPainter(_c, widget.busy)),
+            // The filled part slides to its new length as the user types.
+            child: TweenAnimationBuilder<Offset>(
+              tween: Tween(end: Offset(widget.code, widget.wifi)),
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeOutCubic,
+              builder: (context, fill, _) => CustomPaint(painter: _FlowPainter(_c, widget.busy, fill.dx, fill.dy)),
+            ),
           ),
           const Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -620,9 +636,10 @@ class _HeroNode extends StatelessWidget {
 }
 
 class _FlowPainter extends CustomPainter {
-  _FlowPainter(this.a, this.busy) : super(repaint: a);
+  _FlowPainter(this.a, this.busy, this.codeFill, this.wifiFill) : super(repaint: a);
   final Animation<double> a;
   final bool busy;
+  final double codeFill, wifiFill; // 0..1 of each line drawn solid
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -637,6 +654,19 @@ class _FlowPainter extends CustomPainter {
       final x0 = xs[s] + 44, x1 = xs[s + 1] - 44;
       if (x1 <= x0) continue;
       canvas.drawLine(Offset(x0, y), Offset(x1, y), track);
+      final fill = s == 0 ? codeFill : wifiFill;
+      if (fill > 0) {
+        final end = x0 + (x1 - x0) * fill;
+        final colors = s == 0 ? const [AppColors.lavender, AppColors.sky] : const [AppColors.sky, AppColors.lilac];
+        canvas.drawLine(
+          Offset(x0, y),
+          Offset(end, y),
+          Paint()
+            ..shader = LinearGradient(colors: colors).createShader(Rect.fromLTRB(x0, y - 2, x1, y + 2))
+            ..strokeWidth = 3
+            ..strokeCap = StrokeCap.round,
+        );
+      }
       for (var i = 0; i < 3; i++) {
         final k = (a.value + i / 3 + s * 0.17) % 1;
         final fade = math.sin(k * math.pi);
@@ -650,7 +680,8 @@ class _FlowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _FlowPainter old) => old.busy != busy;
+  bool shouldRepaint(covariant _FlowPainter old) =>
+      old.busy != busy || old.codeFill != codeFill || old.wifiFill != wifiFill;
 }
 
 /// Success badge with radiating sensor-coloured particles.
