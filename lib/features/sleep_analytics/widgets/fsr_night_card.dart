@@ -16,22 +16,23 @@ class FsrNightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final loads = estimateZoneLoads(night);
+    final loads = estimateZonePressures(night);
     final peak = loads.isEmpty ? 0.0 : loads.reduce(math.max);
+    final avg = nightBodyPressure(night);
     final maxY = math.max(4.0, (peak * 1.1 / 4).ceil() * 4.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Expanded(child: Text('Load per zone', style: AppText.display(16))),
-            Text('${night.avgLoadKg.toStringAsFixed(1)} kg total', style: AppText.body(12.5, color: Colors.white)),
+            Expanded(child: Text('Pressure per zone', style: AppText.display(16))),
+            Text('Peak ${peak.toStringAsFixed(1)} mmHg', style: AppText.body(12.5, color: Colors.white)),
           ],
         ),
         Text('Average over the night', style: AppText.body(11, color: AppColors.textLow)),
         if (loads.isNotEmpty) ...[
           const SizedBox(height: 12),
-          SensorBarChart(values: loads, labels: kFsrZones, color: AppColors.fsr, maxY: maxY, unit: 'kg'),
+          SensorBarChart(values: loads, labels: kFsrZones, color: AppColors.fsr, maxY: maxY, unit: 'mmHg'),
         ],
         if (loads.length >= 2) ...[
           const SizedBox(height: 16),
@@ -48,10 +49,10 @@ class FsrNightCard extends StatelessWidget {
             ),
             _MiniStat(icon: Icons.directions_walk_rounded, color: AppColors.fsr, value: '${night.bedExits}', label: 'Bed exits'),
             _MiniStat(
-              icon: Icons.scale_rounded,
+              icon: Icons.touch_app_rounded,
               color: AppColors.fsr,
-              value: '${night.avgLoadKg.toStringAsFixed(1)} kg',
-              label: 'Avg load',
+              value: '${avg.toStringAsFixed(1)} mmHg',
+              label: 'Avg pressure',
             ),
           ],
         ),
@@ -133,7 +134,7 @@ class _MiniStat extends StatelessWidget {
           IconBubble(icon, color: color, size: 36),
           const SizedBox(height: 6),
           Text(value, style: AppText.display(15)),
-          Text(label, style: AppText.body(10.5, color: AppColors.textLow)),
+          Text(label, style: AppText.body(11, color: AppColors.textLow)),
         ],
       ),
     );

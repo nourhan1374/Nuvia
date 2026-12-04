@@ -123,25 +123,25 @@ class _GrowingLineChartState extends State<GrowingLineChart> {
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 30,
+                reservedSize: 34,
                 interval: widget.interval,
                 getTitlesWidget: (value, meta) => Text(
                   value.round().toString(),
-                  style: AppText.body(10, color: AppColors.textLow),
+                  style: AppText.body(11, color: AppColors.textLow),
                 ),
               ),
             ),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: widget.xLabel != null,
-                reservedSize: 22,
+                reservedSize: 24,
                 interval: (v.length / 4).floorToDouble().clamp(1, 1000).toDouble(),
                 getTitlesWidget: (value, meta) {
                   final i = value.round();
                   if (widget.xLabel == null || i < 0 || i >= v.length) return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(widget.xLabel!(i), style: AppText.body(10, color: AppColors.textLow)),
+                    child: Text(widget.xLabel!(i), style: AppText.body(11, color: AppColors.textLow)),
                   );
                 },
               ),
@@ -282,15 +282,15 @@ class _PeriodBarChartState extends State<PeriodBarChart> {
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 28,
+                reservedSize: 32,
                 interval: isScore ? 25 : 2,
-                getTitlesWidget: (v, m) => Text(v.round().toString(), style: AppText.body(10, color: AppColors.textLow)),
+                getTitlesWidget: (v, m) => Text(v.round().toString(), style: AppText.body(11, color: AppColors.textLow)),
               ),
             ),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 22,
+                reservedSize: 24,
                 getTitlesWidget: (v, m) {
                   final i = v.round();
                   if (i < 0 || i >= n.length) return const SizedBox.shrink();
@@ -301,7 +301,7 @@ class _PeriodBarChartState extends State<PeriodBarChart> {
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       n.length <= 7 ? weekdayShort[d.weekday - 1] : '${d.day}',
-                      style: AppText.body(10, color: AppColors.textLow),
+                      style: AppText.body(11, color: AppColors.textLow),
                     ),
                   );
                 },

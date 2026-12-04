@@ -23,4 +23,19 @@ void main() {
     final samples = await MockSensorService().watchAccel().first;
     expect(samples.length, 200);
   });
+
+  test('body pressure: kg load on the FSRs is shown in mmHg', () {
+    // 1 kg on one zone of 0.075 m²: 9.80665 N / 0.075 m² = 130.8 Pa = 0.98 mmHg
+    expect(loadKgToMmHg(1), closeTo(0.981, 0.001));
+    // 55 kg spread over 4 zones -> about 13.5 mmHg average
+    expect(totalLoadToMmHg(55), closeTo(13.48, 0.01));
+    expect(totalLoadToMmHg(0), 0);
+  });
+
+  test('live packets carry a body pressure in a sensible range', () async {
+    final p = (await MockSensorService().watchPackets().first).last;
+    expect(p.fsrMmHg.length, kFsrZones.length);
+    expect(p.bodyPressure, inInclusiveRange(5, 30));
+    expect(p.peakPressure, greaterThanOrEqualTo(p.bodyPressure));
+  });
 }

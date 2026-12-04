@@ -6,6 +6,28 @@ import 'package:flutter/scheduler.dart';
 
 import '../theme/app_colors.dart';
 
+/// For widgets with an endless decorative animation: [loop] runs on repeat,
+/// but is stopped while the phone's "reduce motion" accessibility setting is
+/// on. (Flutter already pauses it when the app is in the background or the
+/// screen is hidden behind another one.)
+mixin LoopingAnimation<T extends StatefulWidget> on State<T> {
+  AnimationController get loop;
+
+  /// Play forwards and backwards (e.g. a blinking light).
+  bool get loopReverse => false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduceMotion) {
+      if (loop.isAnimating) loop.stop();
+    } else if (!loop.isAnimating) {
+      loop.repeat(reverse: loopReverse);
+    }
+  }
+}
+
 /// Fades and slides a child in after [delay]. Use with increasing delays for
 /// staggered entrances.
 class FadeSlideIn extends StatefulWidget {
@@ -97,9 +119,11 @@ class PulsingDot extends StatefulWidget {
   State<PulsingDot> createState() => _PulsingDotState();
 }
 
-class _PulsingDotState extends State<PulsingDot> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))
-    ..repeat();
+class _PulsingDotState extends State<PulsingDot> with SingleTickerProviderStateMixin, LoopingAnimation {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+
+  @override
+  AnimationController get loop => _c;
 
   @override
   void dispose() {
@@ -166,8 +190,11 @@ class RippleRings extends StatefulWidget {
   State<RippleRings> createState() => _RippleRingsState();
 }
 
-class _RippleRingsState extends State<RippleRings> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: widget.period)..repeat();
+class _RippleRingsState extends State<RippleRings> with SingleTickerProviderStateMixin, LoopingAnimation {
+  late final AnimationController _c = AnimationController(vsync: this, duration: widget.period);
+
+  @override
+  AnimationController get loop => _c;
 
   @override
   void dispose() {
@@ -223,8 +250,11 @@ class Floating extends StatefulWidget {
   State<Floating> createState() => _FloatingState();
 }
 
-class _FloatingState extends State<Floating> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: widget.period)..repeat();
+class _FloatingState extends State<Floating> with SingleTickerProviderStateMixin, LoopingAnimation {
+  late final AnimationController _c = AnimationController(vsync: this, duration: widget.period);
+
+  @override
+  AnimationController get loop => _c;
 
   @override
   void dispose() {

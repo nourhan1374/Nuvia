@@ -25,7 +25,7 @@ class SensorInfo {
 
 const kSensors = [
   SensorInfo('adxl', 'ADXL355', 'Heart rate', 'Heart rate · breathing · movement', 'SPI', '50 Hz', Icons.vibration_rounded, AppColors.adxl),
-  SensorInfo('fsr', 'FSR', 'Body pressure', 'Occupancy · load · bed exits', 'ADC', '10 Hz', Icons.touch_app_rounded, AppColors.fsr),
+  SensorInfo('fsr', 'FSR', 'Body pressure', 'Occupancy · pressure (mmHg) · bed exits', 'ADC', '10 Hz', Icons.touch_app_rounded, AppColors.fsr),
   SensorInfo('mic', 'INMP441', 'Snoring & coughing', 'Sound · snoring · coughing', 'I²S', '16 kHz', Icons.mic_rounded, AppColors.mic),
   SensorInfo('sht', 'SHT31', 'Humidity & room temperature', 'Temperature · humidity', 'I²C', '1 Hz', Icons.thermostat_rounded, AppColors.sht),
   SensorInfo('sgp', 'SGP30', 'Asthma detected', 'TVOC · eCO₂ air quality', 'I²C', '1 Hz', Icons.air_rounded, AppColors.sgp),
@@ -143,7 +143,7 @@ class SensorLineChart extends StatelessWidget {
                     label: HorizontalLineLabel(
                       show: thresholdLabel != null,
                       alignment: Alignment.topRight,
-                      style: AppText.body(10, color: Colors.white70, weight: FontWeight.w600),
+                      style: AppText.body(11, color: Colors.white70, weight: FontWeight.w600),
                       labelResolver: (_) => thresholdLabel ?? '',
                     ),
                   ),
@@ -161,25 +161,25 @@ class SensorLineChart extends StatelessWidget {
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 36,
+                reservedSize: 40,
                 interval: interval,
                 getTitlesWidget: (value, meta) {
                   if (value == meta.min || value == meta.max) return const SizedBox.shrink();
-                  return Text(_fmt(value), style: AppText.body(9.5, color: AppColors.textLow));
+                  return Text(_fmt(value), style: AppText.body(11, color: AppColors.textLow));
                 },
               ),
             ),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: xLabel != null,
-                reservedSize: 20,
+                reservedSize: 22,
                 interval: math.max(1, (n / 4).floor()).toDouble(),
                 getTitlesWidget: (value, meta) {
                   final i = value.round();
                   if (xLabel == null || i < 0 || i >= n) return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.only(top: 5),
-                    child: Text(xLabel!(i), style: AppText.body(9.5, color: AppColors.textLow)),
+                    child: Text(xLabel!(i), style: AppText.body(11, color: AppColors.textLow)),
                   );
                 },
               ),
@@ -256,21 +256,21 @@ class SensorBarChart extends StatelessWidget {
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 28,
+                reservedSize: 32,
                 interval: maxY / 4,
-                getTitlesWidget: (v, m) => Text(v.round().toString(), style: AppText.body(9.5, color: AppColors.textLow)),
+                getTitlesWidget: (v, m) => Text(v.round().toString(), style: AppText.body(11, color: AppColors.textLow)),
               ),
             ),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 30,
+                reservedSize: 34,
                 getTitlesWidget: (v, m) {
                   final i = v.round();
                   if (i < 0 || i >= labels.length) return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(labels[i], textAlign: TextAlign.center, style: AppText.body(9.5, color: AppColors.textMid)),
+                    child: Text(labels[i], textAlign: TextAlign.center, style: AppText.body(11, color: AppColors.textMid)),
                   );
                 },
               ),

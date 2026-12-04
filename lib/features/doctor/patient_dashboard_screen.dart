@@ -179,7 +179,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text('${p.riskScore}', style: AppText.display(16, height: 1.1)),
-                          Text('risk', style: AppText.body(9, color: AppColors.textLow, height: 1.1)),
+                          Text('risk', style: AppText.body(11, color: AppColors.textLow, height: 1.1)),
                         ],
                       ),
                     ),
@@ -284,7 +284,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       AnimatedNumber(value: p.avgScore, style: AppText.display(26)),
-                      Text('sleep score', style: AppText.body(9.5)),
+                      Text('sleep score', style: AppText.body(11)),
                     ],
                   ),
                 ),
@@ -1154,7 +1154,7 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
                                       overflow: TextOverflow.ellipsis,
                                       style: AppText.body(13, color: AppColors.textHi, weight: FontWeight.w700)),
                                 ),
-                                Text(_eventDay(shown[i].$1), style: AppText.body(10.5, color: AppColors.textLow)),
+                                Text(_eventDay(shown[i].$1), style: AppText.body(11, color: AppColors.textLow)),
                               ],
                             ),
                             const SizedBox(height: 2),
@@ -1574,7 +1574,7 @@ class _PdMiniCell extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: AppText.body(10.5, color: AppColors.textLow)),
+          Text(label, style: AppText.body(11, color: AppColors.textLow)),
           const SizedBox(height: 2),
           Text(value, maxLines: 1, style: AppText.body(13, color: color, weight: FontWeight.w700)),
         ],
@@ -1659,7 +1659,7 @@ class _PdValue extends StatelessWidget {
                   const SizedBox(width: 3),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 3),
-                    child: Text(unit, style: AppText.body(10.5, color: AppColors.textLow)),
+                    child: Text(unit, style: AppText.body(11, color: AppColors.textLow)),
                   ),
                 ],
               ],
@@ -1703,7 +1703,7 @@ class _PdEnvTile extends StatelessWidget {
             child: Text(value, style: AppText.display(17)),
           ),
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body(11, color: AppColors.textHi)),
-          Text(hint, maxLines: 2, style: AppText.body(9.5, color: AppColors.textLow)),
+          Text(hint, maxLines: 2, style: AppText.body(11, color: AppColors.textLow)),
         ],
       ),
     );
@@ -1836,7 +1836,7 @@ class _PdNightTileState extends State<_PdNightTile> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: AppText.body(10.5, color: AppColors.textLow)),
+            Text(label, style: AppText.body(11, color: AppColors.textLow)),
             const SizedBox(height: 2),
             Text(value, maxLines: 1, style: AppText.body(13, color: color, weight: FontWeight.w700)),
           ],

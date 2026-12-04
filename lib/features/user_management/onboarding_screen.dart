@@ -152,8 +152,11 @@ class _SensorOrbit extends StatefulWidget {
   State<_SensorOrbit> createState() => _SensorOrbitState();
 }
 
-class _SensorOrbitState extends State<_SensorOrbit> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 16))..repeat();
+class _SensorOrbitState extends State<_SensorOrbit> with SingleTickerProviderStateMixin, LoopingAnimation {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 16));
+
+  @override
+  AnimationController get loop => _c;
 
   @override
   void dispose() {
@@ -211,7 +214,7 @@ class _SensorOrbitState extends State<_SensorOrbit> with SingleTickerProviderSta
                       children: [
                         IconBubble(kSensors[i].icon, color: kSensors[i].color, size: 46),
                         const SizedBox(height: 2),
-                        Text(kSensors[i].name, style: AppText.body(10, color: Colors.white, weight: FontWeight.w600)),
+                        Text(kSensors[i].name, style: AppText.body(11, color: Colors.white, weight: FontWeight.w600)),
                       ],
                     ),
                   );

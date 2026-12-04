@@ -190,7 +190,7 @@ class _DeviationBar extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(label, style: AppText.body(10.5, color: AppColors.textLow)),
+        Text(label, style: AppText.body(11, color: AppColors.textLow)),
       ],
     );
   }

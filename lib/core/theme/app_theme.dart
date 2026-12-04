@@ -72,6 +72,6 @@ class AppText {
   }) =>
       GoogleFonts.poppins(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: spacing);
 
-  static TextStyle get label => body(10.5, weight: FontWeight.w600, color: AppColors.textLow, spacing: 1.1);
+  static TextStyle get label => body(11, weight: FontWeight.w600, color: AppColors.textLow, spacing: 1.1);
   static TextStyle get button => display(15, weight: FontWeight.w600, color: Colors.white, spacing: 0.2);
 }

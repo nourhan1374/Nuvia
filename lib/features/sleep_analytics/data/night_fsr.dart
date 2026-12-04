@@ -14,6 +14,12 @@ List<double> estimateZoneLoads(SleepNight night) {
   return [for (final w in weights) night.avgLoadKg * w / total];
 }
 
+/// Average body pressure on each zone over the night (mmHg).
+List<double> estimateZonePressures(SleepNight night) => [for (final kg in estimateZoneLoads(night)) loadKgToMmHg(kg)];
+
+/// Average body pressure over the night (mmHg).
+double nightBodyPressure(SleepNight night) => totalLoadToMmHg(night.avgLoadKg, zones: kFsrZones.isEmpty ? 4 : kFsrZones.length);
+
 double zoneBalance(List<double> loads) {
   if (loads.length < 2) return 0;
   var left = 0.0, right = 0.0;

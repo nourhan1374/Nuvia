@@ -589,7 +589,7 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
             for (final p in priority) _CohortRow(patient: p),
             const SizedBox(height: 8),
             Text('14-night averages · tap a row to open the patient',
-                style: AppText.body(10.5, color: AppColors.textLow)),
+                style: AppText.body(11, color: AppColors.textLow)),
           ],
         ),
       ),
@@ -998,7 +998,7 @@ class _BriefStat extends StatelessWidget {
         Icon(icon, size: 16, color: color),
         const SizedBox(height: 4),
         Text(value, style: AppText.display(18)),
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body(10.5, color: AppColors.textLow)),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body(11, color: AppColors.textLow)),
       ],
     );
   }
@@ -1108,7 +1108,7 @@ class _VisitTile extends StatelessWidget {
                 Text(
                   day.length > 9 ? shortDate(when) : day,
                   maxLines: 1,
-                  style: AppText.body(10, color: AppColors.textLow),
+                  style: AppText.body(11, color: AppColors.textLow),
                 ),
               ],
             ),
@@ -1161,7 +1161,7 @@ class _WeekStrip extends StatelessWidget {
                   child: Column(
                     children: [
                       Text(weekdayShort[day.weekday - 1],
-                          style: AppText.body(10.5, color: isToday ? Colors.white : AppColors.textLow)),
+                          style: AppText.body(11, color: isToday ? Colors.white : AppColors.textLow)),
                       const SizedBox(height: 2),
                       Text('${day.day}', style: AppText.display(15)),
                       const SizedBox(height: 4),

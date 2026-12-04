@@ -455,7 +455,7 @@ class CircleIconButton extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(5),
                     decoration: const BoxDecoration(color: AppColors.coral, shape: BoxShape.circle),
-                    child: Text('$badge', style: AppText.body(10, weight: FontWeight.w800, color: Colors.white)),
+                    child: Text('$badge', style: AppText.body(11, weight: FontWeight.w800, color: Colors.white)),
                   ),
                 ),
               ),

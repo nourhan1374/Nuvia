@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/motion.dart';
 
 /// Semicircular gauge with a gradient arc and an animated needle.
 class ArcGauge extends StatelessWidget {
@@ -43,7 +44,7 @@ class ArcGauge extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('${(min + (max - min) * v).toStringAsFixed(decimals)}$unit', style: AppText.display(size * 0.15)),
-                Text(label, style: AppText.body(10.5, color: AppColors.textMid)),
+                Text(label, style: AppText.body(11, color: AppColors.textMid)),
               ],
             ),
           ),
@@ -99,8 +100,11 @@ class WaterFill extends StatefulWidget {
   State<WaterFill> createState() => _WaterFillState();
 }
 
-class _WaterFillState extends State<WaterFill> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 3))..repeat();
+class _WaterFillState extends State<WaterFill> with SingleTickerProviderStateMixin, LoopingAnimation {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 3));
+
+  @override
+  AnimationController get loop => _c;
 
   @override
   void dispose() {
@@ -192,8 +196,11 @@ class Equalizer extends StatefulWidget {
   State<Equalizer> createState() => _EqualizerState();
 }
 
-class _EqualizerState extends State<Equalizer> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
+class _EqualizerState extends State<Equalizer> with SingleTickerProviderStateMixin, LoopingAnimation {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  AnimationController get loop => _c;
 
   @override
   void dispose() {

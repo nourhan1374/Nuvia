@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/motion.dart';
 import 'mode_content.dart';
 
 /// Slowly moving icons behind a mode's header. Every mode has its own motion:
@@ -17,9 +18,12 @@ class ModeMotif extends StatefulWidget {
   State<ModeMotif> createState() => _ModeMotifState();
 }
 
-class _ModeMotifState extends State<ModeMotif> with SingleTickerProviderStateMixin {
+class _ModeMotifState extends State<ModeMotif> with SingleTickerProviderStateMixin, LoopingAnimation {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 16))..repeat();
+      AnimationController(vsync: this, duration: const Duration(seconds: 16));
+
+  @override
+  AnimationController get loop => _c;
 
   static const _spots = [
     Alignment(-0.82, -0.55),

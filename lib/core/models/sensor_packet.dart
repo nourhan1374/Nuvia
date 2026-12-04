@@ -4,7 +4,8 @@
 /// Sensors:
 ///  • ADXL355  – 3-axis accelerometer under the mattress. Ballistocardiography
 ///               (BCG) gives heart rate, breathing rate and body movement.
-///  • FSR      – force-sensitive resistors: occupancy, load per zone, bed exits.
+///  • FSR      – force-sensitive resistors: occupancy, load per zone (kg, shown
+///               to users as body pressure in mmHg), bed exits.
 ///  • INMP441  – I²S MEMS microphone: sound level, snoring, coughing.
 ///  • SHT31    – temperature & relative humidity.
 ///  • SGP30    – air quality: TVOC (ppb) and eCO₂ (ppm).
@@ -13,6 +14,23 @@ library;
 /// FSR zones on the mattress. Change this list to match your wiring — every
 /// chart adapts to the number of channels automatically.
 const kFsrZones = ['Upper left', 'Upper right', 'Lower left', 'Lower right'];
+
+/// Estimated skin-contact area over one FSR zone, in m². An adult lying down
+/// touches about 0.3 m² of mattress, split over the four zones. Used to turn
+/// each zone's load (what the FSRs measure) into body pressure in mmHg.
+/// Replace with a per-user calibration once the backend provides one.
+const double kFsrZoneContactAreaM2 = 0.075;
+
+/// Below this average pressure the bed counts as empty (about 5 kg in total).
+const double kOccupiedPressureMmHg = 1.0;
+
+/// Load on one zone (kg) -> average contact pressure on that zone (mmHg).
+/// 1 mmHg = 133.322 Pa; force = kg × 9.80665 m/s².
+double loadKgToMmHg(double kg, {double areaM2 = kFsrZoneContactAreaM2}) =>
+    kg * 9.80665 / areaM2 / 133.322;
+
+/// Total load over all zones (kg) -> average body pressure (mmHg).
+double totalLoadToMmHg(double totalKg, {int zones = 4}) => loadKgToMmHg(totalKg / zones);
 
 class Accel {
   const Accel(this.x, this.y, this.z);
@@ -71,6 +89,15 @@ class SensorPacket {
   final int rssi; // Wi-Fi dBm
 
   double get totalLoad => fsrKg.fold(0.0, (a, b) => a + b);
+
+  /// Body pressure on each zone (mmHg), from that zone's load.
+  List<double> get fsrMmHg => [for (final kg in fsrKg) loadKgToMmHg(kg)];
+
+  /// Average body pressure over all zones (mmHg) — the "Body pressure" reading.
+  double get bodyPressure => fsrKg.isEmpty ? 0 : totalLoadToMmHg(totalLoad, zones: fsrKg.length);
+
+  /// Highest zone pressure (mmHg): where the body presses hardest.
+  double get peakPressure => fsrKg.isEmpty ? 0 : fsrMmHg.reduce((a, b) => a > b ? a : b);
 
   /// −1 (all left) … +1 (all right)
   double get balance {

@@ -11,6 +11,7 @@ import 'doctor_chat.dart';
 import 'doctor_data.dart';
 import 'doctor_state.dart';
 import 'doctor_widgets.dart';
+import '../../core/widgets/motion.dart';
 
 /// Secure chat between the doctor and one patient.
 ///
@@ -669,7 +670,7 @@ class _ChBubble extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(chatClock(m.time), style: AppText.body(10, color: AppColors.textLow)),
+                  Text(chatClock(m.time), style: AppText.body(11, color: AppColors.textLow)),
                   if (mine) ...[const SizedBox(width: 4), _chTicks(m.status)],
                 ],
               ),
@@ -689,7 +690,7 @@ class _ChReportCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(value, style: AppText.display(16, color: Colors.white)),
-          Text(label, style: AppText.body(10, color: Colors.white70)),
+          Text(label, style: AppText.body(11, color: Colors.white70)),
         ],
       );
 
@@ -759,9 +760,12 @@ class _ChTyping extends StatefulWidget {
   State<_ChTyping> createState() => _ChTypingState();
 }
 
-class _ChTypingState extends State<_ChTyping> with SingleTickerProviderStateMixin {
+class _ChTypingState extends State<_ChTyping> with SingleTickerProviderStateMixin, LoopingAnimation {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat();
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+
+  @override
+  AnimationController get loop => _c;
 
   @override
   void dispose() {

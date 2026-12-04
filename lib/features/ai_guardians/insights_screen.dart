@@ -242,7 +242,7 @@ class _GuardianCard extends ConsumerWidget {
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
                               Icon(info.icon, size: 11, color: info.color),
                               const SizedBox(width: 3),
-                              Text(info.name, style: AppText.body(10, color: info.color, weight: FontWeight.w600)),
+                              Text(info.name, style: AppText.body(11, color: info.color, weight: FontWeight.w600)),
                             ]),
                           );
                         }),

@@ -15,6 +15,7 @@ import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/sensor_chart.dart';
 import '../../core/widgets/starfield_background.dart';
 import 'auth_validators.dart';
+import '../../core/widgets/motion.dart';
 
 /// Member 1 · Mattress setup: one page for the mattress code and the home
 /// Wi-Fi, then a live self-test of all five sensors.
@@ -434,9 +435,14 @@ class _BlinkingLed extends StatefulWidget {
   State<_BlinkingLed> createState() => _BlinkingLedState();
 }
 
-class _BlinkingLedState extends State<_BlinkingLed> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
-    ..repeat(reverse: true);
+class _BlinkingLedState extends State<_BlinkingLed> with SingleTickerProviderStateMixin, LoopingAnimation {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  AnimationController get loop => _c;
+
+  @override
+  bool get loopReverse => true;
 
   @override
   void dispose() {
@@ -530,17 +536,18 @@ class _PairingHero extends StatefulWidget {
   State<_PairingHero> createState() => _PairingHeroState();
 }
 
-class _PairingHeroState extends State<_PairingHero> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))
-    ..repeat();
+class _PairingHeroState extends State<_PairingHero> with SingleTickerProviderStateMixin, LoopingAnimation {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+
+  @override
+  AnimationController get loop => _c;
 
   @override
   void didUpdateWidget(covariant _PairingHero old) {
     super.didUpdateWidget(old);
     if (old.busy != widget.busy) {
-      _c
-        ..duration = Duration(milliseconds: widget.busy ? 900 : 2400)
-        ..repeat();
+      _c.duration = Duration(milliseconds: widget.busy ? 900 : 2400);
+      if (_c.isAnimating) _c.repeat(); // stays still when "reduce motion" is on
     }
   }
 

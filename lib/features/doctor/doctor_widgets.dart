@@ -73,9 +73,12 @@ class AuroraBackdrop extends StatefulWidget {
   State<AuroraBackdrop> createState() => _AuroraBackdropState();
 }
 
-class _AuroraBackdropState extends State<AuroraBackdrop> with SingleTickerProviderStateMixin {
+class _AuroraBackdropState extends State<AuroraBackdrop> with SingleTickerProviderStateMixin, LoopingAnimation {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
+      AnimationController(vsync: this, duration: const Duration(seconds: 20));
+
+  @override
+  AnimationController get loop => _c;
 
   @override
   void dispose() {
@@ -314,7 +317,7 @@ class _BarsPainter extends CustomPainter {
 
   void _text(Canvas canvas, String s, Offset o, {bool center = false}) {
     final tp = TextPainter(
-      text: TextSpan(text: s, style: const TextStyle(fontSize: 9.5, color: AppColors.textLow)),
+      text: TextSpan(text: s, style: const TextStyle(fontSize: 11, color: AppColors.textLow)),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, center ? Offset(o.dx - tp.width / 2, o.dy) : o);
@@ -445,7 +448,7 @@ class DoctorTabs extends StatelessWidget {
                         color: on ? Colors.white.withValues(alpha: 0.25) : AppColors.coral,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Text('$count', style: AppText.body(10.5, weight: FontWeight.w800, color: Colors.white)),
+                      child: Text('$count', style: AppText.body(11, weight: FontWeight.w800, color: Colors.white)),
                     ),
                   ],
                 ],
@@ -615,7 +618,7 @@ class KpiTile extends StatelessWidget {
           AnimatedNumber(value: value, decimals: decimals, suffix: suffix, style: AppText.display(24)),
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body(12, color: AppColors.textHi)),
           if (caption != null)
-            Text(caption!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body(10.5, color: AppColors.textLow)),
+            Text(caption!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body(11, color: AppColors.textLow)),
         ],
       ),
     );
@@ -760,7 +763,7 @@ class PatientRowTile extends ConsumerWidget {
                 ScoreSpark(values: p.scoreSeries, color: AppColors.score(p.avgScore), height: 30, width: 70, strokeWidth: 2),
                 const SizedBox(height: 2),
                 Text(syncAgo(p.lastSyncHours),
-                    style: AppText.body(10,
+                    style: AppText.body(11,
                         color: p.lastSyncHours >= 36 ? AppColors.amber : AppColors.textLow)),
               ],
             )

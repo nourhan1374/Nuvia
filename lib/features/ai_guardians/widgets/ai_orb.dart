@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/motion.dart';
 
 /// A living "thinking" orb: three aurora blobs swirling inside a sphere.
 class AiOrb extends StatefulWidget {
@@ -15,8 +16,11 @@ class AiOrb extends StatefulWidget {
   State<AiOrb> createState() => _AiOrbState();
 }
 
-class _AiOrbState extends State<AiOrb> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 8))..repeat();
+class _AiOrbState extends State<AiOrb> with SingleTickerProviderStateMixin, LoopingAnimation {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 8));
+
+  @override
+  AnimationController get loop => _c;
 
   @override
   void dispose() {

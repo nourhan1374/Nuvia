@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../theme/app_colors.dart';
 
@@ -35,8 +36,12 @@ class _Star {
 }
 
 class _StarfieldBackgroundState extends State<StarfieldBackground> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 40))
-    ..repeat();
+  static const _loopMs = 40000; // one full drift of the clouds
+  static const _frameMs = 50; // repaint the sky 20 times a second: twinkling doesn't need 60
+
+  final _progress = ValueNotifier<double>(0); // 0..1 through the loop
+  late final Ticker _ticker = createTicker(_onTick); // muted by Flutter when hidden or in background
+  int _lastPaintMs = -_frameMs;
   late final List<_Star> _stars;
 
   @override
@@ -57,8 +62,29 @@ class _StarfieldBackgroundState extends State<StarfieldBackground> with SingleTi
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A still sky when the phone's "reduce motion" setting is on.
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduceMotion) {
+      if (_ticker.isActive) _ticker.stop();
+    } else if (!_ticker.isActive) {
+      _lastPaintMs = -_frameMs;
+      _ticker.start();
+    }
+  }
+
+  void _onTick(Duration elapsed) {
+    final ms = elapsed.inMilliseconds;
+    if (ms - _lastPaintMs < _frameMs) return;
+    _lastPaintMs = ms;
+    _progress.value = (ms % _loopMs) / _loopMs;
+  }
+
+  @override
   void dispose() {
-    _c.dispose();
+    _ticker.dispose();
+    _progress.dispose();
     super.dispose();
   }
 
@@ -70,7 +96,7 @@ class _StarfieldBackgroundState extends State<StarfieldBackground> with SingleTi
         const DecoratedBox(decoration: BoxDecoration(gradient: AppColors.night)),
         RepaintBoundary(
           child: CustomPaint(
-            painter: _SkyPainter(_c, _stars, widget.intensity, widget.showClouds, widget.cloudHeight),
+            painter: _SkyPainter(_progress, _stars, widget.intensity, widget.showClouds, widget.cloudHeight),
           ),
         ),
         widget.child,
@@ -82,7 +108,7 @@ class _StarfieldBackgroundState extends State<StarfieldBackground> with SingleTi
 class _SkyPainter extends CustomPainter {
   _SkyPainter(this.anim, this.stars, this.intensity, this.clouds, this.cloudHeight) : super(repaint: anim);
 
-  final Animation<double> anim;
+  final ValueNotifier<double> anim;
   final List<_Star> stars;
   final double intensity;
   final bool clouds;

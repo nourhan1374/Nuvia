@@ -15,41 +15,48 @@ import '../../core/widgets/sensor_chart.dart';
 import 'widgets/mode_spotlight.dart';
 import 'widgets/sensor_widgets.dart';
 
+/// The latest live packets, or an empty list while waiting.
+List<SensorPacket> _window(WidgetRef ref) => ref.watch(liveWindowProvider).valueOrNull ?? const <SensorPacket>[];
+
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final live = ref.watch(liveWindowProvider);
+    // Only rebuilds when the connection state changes (waiting / error / live),
+    // not on every new packet: the live cards below listen for those themselves.
+    final state = ref.watch(liveWindowProvider.select((a) {
+      final w = a.valueOrNull;
+      if (w != null && w.isNotEmpty) return 2;
+      return a.hasError ? 1 : 0;
+    }));
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
-        child: live.when(
-          loading: () => const Center(child: Floating(child: FullMoon(size: 100))),
-          error: (e, _) => _ConnectionError(onRetry: () => ref.invalidate(liveWindowProvider)),
-          data: (w) => w.isEmpty ? const Center(child: Floating(child: FullMoon(size: 100))) : _Dashboard(window: w),
-        ),
+        child: switch (state) {
+          2 => const _Dashboard(),
+          1 => _ConnectionError(onRetry: () => ref.invalidate(liveWindowProvider)),
+          _ => const Center(child: Floating(child: FullMoon(size: 100))),
+        },
       ),
     );
   }
 }
 
 class _Dashboard extends StatelessWidget {
-  const _Dashboard({required this.window});
-  final List<SensorPacket> window;
+  const _Dashboard();
 
   @override
   Widget build(BuildContext context) {
-    final r = window.last;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 130),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FadeSlideIn(child: _Header(rssi: r.rssi)),
+          const FadeSlideIn(child: _Header()),
           const SizedBox(height: 18),
-          FadeSlideIn(delay: stagger(1), child: _HeroCard(r: r)),
+          FadeSlideIn(delay: stagger(1), child: const _HeroCard()),
           const SizedBox(height: 14),
           FadeSlideIn(delay: stagger(2), child: const _ScheduleToggles()),
           const SizedBox(height: 14),
@@ -58,14 +65,14 @@ class _Dashboard extends StatelessWidget {
             delay: stagger(4),
             child: SectionHeader('Live sensors', action: 'See all', onAction: () => context.go('/live')),
           ),
-          FadeSlideIn(delay: stagger(5), child: _SensorGrid(window: window)),
+          FadeSlideIn(delay: stagger(5), child: const _SensorGrid()),
           FadeSlideIn(delay: stagger(6), child: const SectionHeader('Tonight so far')),
-          FadeSlideIn(delay: stagger(7), child: _TonightRow(r: r)),
+          FadeSlideIn(delay: stagger(7), child: const _TonightRow()),
           const SizedBox(height: 18),
           Text(
             'Values are estimates from mattress sensors and are not a medical diagnosis.',
             textAlign: TextAlign.center,
-            style: AppText.body(11, color: AppColors.textLow),
+            style: AppText.body(11.5, color: AppColors.textLow),
           ),
         ],
       ),
@@ -74,11 +81,15 @@ class _Dashboard extends StatelessWidget {
 }
 
 class _Header extends ConsumerWidget {
-  const _Header({required this.rssi});
-  final int rssi;
+  const _Header();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Rebuilds only when the Wi-Fi strength changes.
+    final rssi = ref.watch(liveWindowProvider.select((a) {
+      final w = a.valueOrNull;
+      return w == null || w.isEmpty ? 0 : w.last.rssi;
+    }));
     final user = ref.watch(userProvider);
     final unread = ref.watch(unreadAlertsProvider);
     return Row(
@@ -119,11 +130,13 @@ class _Header extends ConsumerWidget {
 }
 
 class _HeroCard extends ConsumerWidget {
-  const _HeroCard({required this.r});
-  final SensorPacket r;
+  const _HeroCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final w = _window(ref);
+    if (w.isEmpty) return const SizedBox.shrink();
+    final r = w.last;
     final session = ref.watch(sessionProvider);
     final elapsed = session.startedAt == null ? Duration.zero : DateTime.now().difference(session.startedAt!);
     final status = !session.active
@@ -179,7 +192,7 @@ class _HeroCard extends ConsumerWidget {
             children: [
               _HeroStat(icon: Icons.favorite_rounded, color: AppColors.adxl, value: r.heartRate, unit: 'bpm', label: 'Heart rate'),
               _HeroStat(icon: Icons.air_rounded, color: AppColors.sky, value: r.respiration, unit: '/min', label: 'Breathing'),
-              _HeroStat(icon: Icons.scale_rounded, color: AppColors.fsr, value: r.totalLoad, unit: 'kg', label: 'Body pressure'),
+              _HeroStat(icon: Icons.touch_app_rounded, color: AppColors.fsr, value: r.bodyPressure, unit: 'mmHg', label: 'Body pressure'),
             ],
           ),
           const SizedBox(height: 14),
@@ -205,7 +218,7 @@ class _HeroStat extends StatelessWidget {
           Icon(icon, color: color, size: 18),
           const SizedBox(height: 4),
           BigReading(value: value, unit: unit, size: 20),
-          Text(label, textAlign: TextAlign.center, style: AppText.body(9.5, color: AppColors.textLow)),
+          Text(label, textAlign: TextAlign.center, style: AppText.body(11, color: AppColors.textLow)),
         ],
       ),
     );
@@ -330,15 +343,16 @@ class _ToggleCard extends StatelessWidget {
 }
 
 class _SensorGrid extends ConsumerWidget {
-  const _SensorGrid({required this.window});
-  final List<SensorPacket> window;
+  const _SensorGrid();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final window = _window(ref);
+    if (window.isEmpty) return const SizedBox.shrink();
     final r = window.last;
     final tiles = [
       (window.map((e) => e.heartRate).toList(), '${r.heartRate.round()}', 'bpm', 'Heart rate'),
-      (window.map((e) => e.totalLoad).toList(), r.totalLoad.toStringAsFixed(1), 'kg', r.occupied ? 'In bed' : 'Empty'),
+      (window.map((e) => e.bodyPressure).toList(), r.bodyPressure.toStringAsFixed(1), 'mmHg', r.occupied ? 'In bed' : 'Empty'),
       (window.map((e) => e.soundDb).toList(), '${r.soundDb.round()}', 'dB', r.snoringNow ? 'Snoring' : 'Quiet'),
       (window.map((e) => e.temperature).toList(), r.temperature.toStringAsFixed(1), '°C', '${r.humidity.round()}% RH'),
       (window.map((e) => e.tvoc.toDouble()).toList(), '${r.tvoc}', 'ppb', 'TVOC · ${r.airLabel}'),
@@ -425,12 +439,14 @@ class _SensorTile extends StatelessWidget {
   }
 }
 
-class _TonightRow extends StatelessWidget {
-  const _TonightRow({required this.r});
-  final SensorPacket r;
+class _TonightRow extends ConsumerWidget {
+  const _TonightRow();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final w = _window(ref);
+    if (w.isEmpty) return const SizedBox.shrink();
+    final r = w.last;
     Widget stat(Widget lead, String value, String label, String sensor) => Expanded(
           child: Column(
             children: [
@@ -442,7 +458,7 @@ class _TonightRow extends StatelessWidget {
                 child: Text(value, key: ValueKey(value), style: AppText.display(20)),
               ),
               Text(label, style: AppText.body(11, color: Colors.white, weight: FontWeight.w500)),
-              Text(sensor, style: AppText.body(9.5, color: AppColors.textLow)),
+              Text(sensor, style: AppText.body(11, color: AppColors.textLow)),
             ],
           ),
         );

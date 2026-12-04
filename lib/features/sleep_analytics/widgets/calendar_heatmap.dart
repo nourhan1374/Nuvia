@@ -63,7 +63,7 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> with SingleTickerProv
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Text('Restless', style: AppText.body(10.5, color: AppColors.textLow)),
+            Text('Restless', style: AppText.body(11, color: AppColors.textLow)),
             const SizedBox(width: 6),
             for (final s in [50, 62, 75, 88])
               Container(
@@ -76,7 +76,7 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> with SingleTickerProv
                 ),
               ),
             const SizedBox(width: 6),
-            Text('Great', style: AppText.body(10.5, color: AppColors.textLow)),
+            Text('Great', style: AppText.body(11, color: AppColors.textLow)),
           ],
         ),
       ],

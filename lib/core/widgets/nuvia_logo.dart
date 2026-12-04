@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'motion.dart';
 
 /// Glowing full moon with a softly pulsing halo — NUVIA's mark.
 class FullMoon extends StatefulWidget {
@@ -14,8 +15,11 @@ class FullMoon extends StatefulWidget {
   State<FullMoon> createState() => _FullMoonState();
 }
 
-class _FullMoonState extends State<FullMoon> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 4))..repeat();
+class _FullMoonState extends State<FullMoon> with SingleTickerProviderStateMixin, LoopingAnimation {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 4));
+
+  @override
+  AnimationController get loop => _c;
 
   @override
   void dispose() {
