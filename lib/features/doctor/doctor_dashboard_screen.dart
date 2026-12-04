@@ -93,10 +93,10 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
                       height: 46,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(15),
-                        gradient: const LinearGradient(colors: [Color(0xFF14B8A6), Color(0xFF3B82F6)]),
+                        gradient: AppColors.aurora,
                         boxShadow: [
                           BoxShadow(
-                              color: const Color(0xFF14B8A6).withValues(alpha: 0.4), blurRadius: 16, spreadRadius: -4),
+                              color: AppColors.violet.withValues(alpha: 0.4), blurRadius: 16, spreadRadius: -4),
                         ],
                       ),
                       child: const Icon(Icons.medical_services_rounded, color: Colors.white, size: 22),
