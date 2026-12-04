@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/export/csv_export.dart';
+import '../../core/export/deliver_file.dart';
+import '../../core/export/pdf_reports.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
@@ -1393,7 +1395,19 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
         Icons.picture_as_pdf_rounded,
         'Clinical summary (PDF)',
         'Findings, trends and the last 14 nights',
-        () => done('PDF summary for ${p.name} is ready'),
+        () async {
+          if (sheet != null) Navigator.pop(sheet);
+          final slug = p.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+          try {
+            final bytes = await patientSummaryPdf(p);
+            if (!mounted) return;
+            final note = await deliverFile(context,
+                fileName: datedFileName('clinical-summary-$slug', 'pdf'), bytes: bytes, mimeType: 'application/pdf');
+            if (mounted) showNuviaSnack(context, note, icon: Icons.picture_as_pdf_rounded);
+          } catch (_) {
+            if (mounted) showNuviaSnack(context, "The PDF couldn't be created. Try again.", icon: Icons.error_outline_rounded);
+          }
+        },
       ),
       _PdReportRow(
         Icons.table_chart_rounded,
