@@ -10,7 +10,6 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/mattress_scene.dart';
 import '../../core/widgets/motion.dart';
-import '../../core/widgets/nuvia_logo.dart';
 import '../../core/widgets/sensor_chart.dart';
 import 'widgets/mode_spotlight.dart';
 import 'widgets/sensor_widgets.dart';
@@ -36,8 +35,8 @@ class HomeScreen extends ConsumerWidget {
         bottom: false,
         child: switch (state) {
           2 => const _Dashboard(),
-          1 => _ConnectionError(onRetry: () => ref.invalidate(liveWindowProvider)),
-          _ => const Center(child: Floating(child: FullMoon(size: 100))),
+          1 => ConnectionErrorView(onRetry: () => ref.invalidate(liveWindowProvider)),
+          _ => const _Connecting(),
         },
       ),
     );
@@ -98,7 +97,7 @@ class _Header extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Welcome ${user.firstName}', style: AppText.display(24, weight: FontWeight.w700)),
+              Text('Welcome ${user.firstName}', style: AppText.display(26, weight: FontWeight.w700)),
               Text('How are you feeling today?', style: AppText.body(13.5)),
               const SizedBox(height: 4),
               Row(children: [
@@ -475,27 +474,73 @@ class _TonightRow extends ConsumerWidget {
   }
 }
 
-class _ConnectionError extends StatelessWidget {
-  const _ConnectionError({required this.onRetry});
-  final VoidCallback onRetry;
+/// Shown while waiting for the first packet from the mattress: the idle bed
+/// (LED blinking blue) and a short "connecting" message with loading dots.
+class _Connecting extends StatelessWidget {
+  const _Connecting();
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.symmetric(horizontal: 40),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const IconBubble(Icons.wifi_off_rounded, color: AppColors.coral, size: 72),
-            const SizedBox(height: 18),
-            Text('Can\'t reach your mattress', style: AppText.display(20)),
-            const SizedBox(height: 8),
-            Text('Check that the ESP32 is powered and on Wi-Fi.', textAlign: TextAlign.center, style: AppText.body(14)),
-            const SizedBox(height: 22),
-            GradientButton(label: 'Try again', expand: false, onPressed: onRetry),
+            const SizedBox(width: 260, child: MattressScene(active: false)),
+            const SizedBox(height: 10),
+            Text('Connecting to your mattress', textAlign: TextAlign.center, style: AppText.display(17)),
+            const SizedBox(height: 12),
+            const _LoadingDots(),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Three dots that fade in turn.
+class _LoadingDots extends StatefulWidget {
+  const _LoadingDots();
+
+  @override
+  State<_LoadingDots> createState() => _LoadingDotsState();
+}
+
+class _LoadingDotsState extends State<_LoadingDots> with SingleTickerProviderStateMixin, LoopingAnimation {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+
+  @override
+  AnimationController get loop => _c;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < 3; i++)
+            Builder(builder: (context) {
+              final k = (_c.value - i * 0.17) % 1;
+              final on = 1 - (k * 2 - 0.8).abs().clamp(0.0, 1.0); // peaks once per loop
+              return Container(
+                width: 8,
+                height: 8,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.lavender.withValues(alpha: 0.25 + 0.75 * on),
+                ),
+              );
+            }),
+        ],
       ),
     );
   }

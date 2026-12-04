@@ -1,13 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/scheduler.dart';
 
 import '../theme/app_colors.dart';
 
-/// The royal-blue night sky used behind every screen: twinkling stars,
-/// four-point sparkles, shooting stars and two layers of soft clouds drifting
-/// along the bottom.
+/// The royal-blue night sky used behind every screen: stars, four-point
+/// sparkles and soft clouds along the bottom. It is drawn once and stays still.
 class StarfieldBackground extends StatefulWidget {
   const StarfieldBackground({
     super.key,
@@ -35,13 +33,10 @@ class _Star {
   final bool sparkle;
 }
 
-class _StarfieldBackgroundState extends State<StarfieldBackground> with SingleTickerProviderStateMixin {
-  static const _loopMs = 40000; // one full drift of the clouds
-  static const _frameMs = 50; // repaint the sky 20 times a second: twinkling doesn't need 60
-
-  final _progress = ValueNotifier<double>(0); // 0..1 through the loop
-  late final Ticker _ticker = createTicker(_onTick); // muted by Flutter when hidden or in background
-  int _lastPaintMs = -_frameMs;
+class _StarfieldBackgroundState extends State<StarfieldBackground> {
+  // A still sky: stars and clouds are drawn once and never move. (0.3 is a
+  // moment in the old 40 s loop with no shooting star on screen.)
+  final _progress = ValueNotifier<double>(0.3);
   late final List<_Star> _stars;
 
   @override
@@ -62,28 +57,7 @@ class _StarfieldBackgroundState extends State<StarfieldBackground> with SingleTi
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // A still sky when the phone's "reduce motion" setting is on.
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (reduceMotion) {
-      if (_ticker.isActive) _ticker.stop();
-    } else if (!_ticker.isActive) {
-      _lastPaintMs = -_frameMs;
-      _ticker.start();
-    }
-  }
-
-  void _onTick(Duration elapsed) {
-    final ms = elapsed.inMilliseconds;
-    if (ms - _lastPaintMs < _frameMs) return;
-    _lastPaintMs = ms;
-    _progress.value = (ms % _loopMs) / _loopMs;
-  }
-
-  @override
   void dispose() {
-    _ticker.dispose();
     _progress.dispose();
     super.dispose();
   }

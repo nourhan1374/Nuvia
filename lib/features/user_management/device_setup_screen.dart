@@ -567,9 +567,9 @@ class _PairingHeroState extends State<_PairingHero> with SingleTickerProviderSta
             bottom: 24,
             child: CustomPaint(painter: _FlowPainter(_c, widget.busy)),
           ),
-          Row(
+          const Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
+            children: [
               _HeroNode(icon: Icons.king_bed_rounded, label: 'Mattress', colors: [AppColors.lavender, AppColors.violet], led: true),
               _HeroNode(icon: Icons.wifi_rounded, label: 'Wi-Fi', colors: [AppColors.sky, AppColors.violet]),
               _HeroNode(icon: Icons.cloud_done_rounded, label: 'NUVIA', colors: [AppColors.lilac, AppColors.pink]),

@@ -106,7 +106,7 @@ class _ChangeModeScreenState extends ConsumerState<ChangeModeScreen> {
                   children: [
                     CircleIconButton(icon: Icons.arrow_back_rounded, onTap: _back),
                     const SizedBox(height: 16),
-                    FadeSlideIn(child: Text('Change mode', style: AppText.display(26))),
+                    FadeSlideIn(child: Text('Change mode', style: AppText.display(22, weight: FontWeight.w700))),
                     const SizedBox(height: 6),
                     FadeSlideIn(
                       delay: stagger(1),

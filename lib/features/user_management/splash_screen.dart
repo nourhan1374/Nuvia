@@ -1,31 +1,40 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../core/api/providers.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/mattress_scene.dart';
 import '../../core/widgets/starfield_background.dart';
 
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800))
+class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300))
     ..forward();
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 3900), () {
-      if (mounted) context.go('/onboarding');
-    });
+    _timer = Timer(const Duration(milliseconds: 1600), _continue);
+  }
+
+  /// Onboarding only the first time; after that straight to login.
+  void _continue() {
+    _timer?.cancel();
+    if (!mounted) return;
+    final seen = ref.read(prefsProvider).getBool(kOnboardingSeenKey) ?? false;
+    context.go(seen ? '/login' : '/onboarding');
   }
 
   @override
@@ -41,7 +50,11 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     const word = 'NUVIA';
     return Scaffold(
-      body: StarfieldBackground(
+      // Tap anywhere to skip the intro.
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _continue,
+        child: StarfieldBackground(
         starCount: 120,
         cloudHeight: 0.3,
         child: SafeArea(
@@ -93,6 +106,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
             },
           ),
         ),
+      ),
       ),
     );
   }

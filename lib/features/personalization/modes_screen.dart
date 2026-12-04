@@ -37,7 +37,7 @@ class ModesScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              FadeSlideIn(child: Text('Sleep program', style: AppText.display(24, weight: FontWeight.w700))),
+              FadeSlideIn(child: Text('Sleep mode', style: AppText.display(26, weight: FontWeight.w700))),
               const SizedBox(height: 4),
               FadeSlideIn(
                 delay: stagger(1),

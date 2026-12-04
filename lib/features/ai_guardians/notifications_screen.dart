@@ -52,7 +52,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   children: [
                     CircleIconButton(icon: Icons.arrow_back_rounded, onTap: () => context.pop()),
                     const SizedBox(width: 14),
-                    Expanded(child: Text('Notifications', style: AppText.display(22))),
+                    Expanded(child: Text('Notifications', style: AppText.display(22, weight: FontWeight.w700))),
                     TextButton(
                       onPressed: () {
                         for (final a in alerts) {

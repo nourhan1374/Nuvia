@@ -418,13 +418,44 @@ class IconBubble extends StatelessWidget {
 
 /// Circular glass back / action button.
 class CircleIconButton extends StatelessWidget {
-  const CircleIconButton({super.key, required this.icon, required this.onTap, this.badge = 0});
+  const CircleIconButton({super.key, required this.icon, required this.onTap, this.badge = 0, this.tooltip});
   final IconData icon;
   final VoidCallback onTap;
   final int badge;
 
+  /// What the button does, shown on long-press / hover and read by screen
+  /// readers. Common icons get a label automatically (see [_labelFor]).
+  final String? tooltip;
+
+  static String? _labelFor(IconData i) {
+    if (i == Icons.arrow_back_rounded || i == Icons.arrow_back) return 'Back';
+    if (i == Icons.close_rounded || i == Icons.close) return 'Close';
+    if (i == Icons.notifications_rounded) return 'Notifications';
+    if (i == Icons.edit_rounded) return 'Edit';
+    if (i == Icons.person_rounded) return 'Profile';
+    if (i == Icons.ios_share_rounded || i == Icons.share_rounded) return 'Share or export';
+    if (i == Icons.push_pin_rounded) return 'Unpin patient';
+    if (i == Icons.push_pin_outlined) return 'Pin patient';
+    if (i == Icons.call_rounded) return 'Call';
+    if (i == Icons.monitor_heart_rounded) return 'Open patient dashboard';
+    if (i == Icons.more_horiz_rounded || i == Icons.more_vert_rounded) return 'More options';
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final label = tooltip ?? _labelFor(icon);
+    final button = _button();
+    if (label == null) return button;
+    return Semantics(
+      button: true,
+      label: badge > 0 ? '$label, $badge new' : label,
+      excludeSemantics: true,
+      child: Tooltip(message: label, child: button),
+    );
+  }
+
+  Widget _button() {
     return Pressable(
       onTap: onTap,
       child: SizedBox(

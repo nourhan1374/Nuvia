@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/common.dart';
 import '../../../core/widgets/motion.dart';
 
 /// Semicircular gauge with a gradient arc and an animated needle.
@@ -326,6 +327,33 @@ class BigReading extends StatelessWidget {
         const SizedBox(width: 4),
         Text(unit, style: AppText.body(size * 0.4, color: AppColors.textMid, weight: FontWeight.w500)),
       ],
+    );
+  }
+}
+
+/// Shown on Home and Live when the mattress can't be reached.
+class ConnectionErrorView extends StatelessWidget {
+  const ConnectionErrorView({super.key, required this.onRetry});
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const IconBubble(Icons.wifi_off_rounded, color: AppColors.coral, size: 72),
+            const SizedBox(height: 18),
+            Text('Can\'t reach your mattress', textAlign: TextAlign.center, style: AppText.display(20)),
+            const SizedBox(height: 8),
+            Text('Check that the ESP32 is powered and on Wi-Fi.', textAlign: TextAlign.center, style: AppText.body(14)),
+            const SizedBox(height: 22),
+            GradientButton(label: 'Try again', expand: false, onPressed: onRetry),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -40,8 +40,8 @@ class NuviaNavBar extends StatelessWidget {
     (Icons.bedtime_rounded, 'Home'),
     (Icons.sensors_rounded, 'Live'),
     (Icons.insights_rounded, 'History'),
-    (Icons.tune_rounded, 'Modes'),
-    (Icons.auto_awesome_rounded, 'AI'),
+    (Icons.tune_rounded, 'Sleep mode'),
+    (Icons.auto_awesome_rounded, 'AI insights'),
   ];
 
   @override
@@ -157,11 +157,15 @@ class _NavItem extends StatelessWidget {
           AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 250),
             style: AppText.body(
-              10.5,
+              11,
               weight: active ? FontWeight.w800 : FontWeight.w600,
               color: active ? AppColors.textHi : AppColors.textLow,
             ),
-            child: Text(label),
+            // Longer labels ("Sleep mode", "AI insights") shrink a little on narrow phones.
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
+            ),
           ),
         ],
       ),

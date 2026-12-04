@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/guardian.dart';
 import '../models/sensor_packet.dart';
@@ -17,6 +18,13 @@ final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
 /// The signed-in user. Empty until login / registration succeeds
 /// (see `features/user_management/auth_service.dart`).
 final userProvider = StateProvider<UserProfile>((ref) => UserProfile.empty);
+
+/// Small settings saved on the device (browser storage on web). Loaded in
+/// main() before the app starts, then provided here.
+final prefsProvider = Provider<SharedPreferences>((ref) => throw UnimplementedError('prefsProvider is set in main()'));
+
+/// Key: the user has already seen onboarding, so it only shows on first launch.
+const kOnboardingSeenKey = 'onboarding_seen';
 
 /// Starts empty: the user pairs their own mattress (see device_setup_screen).
 final devicesProvider = StateProvider<List<PairedDevice>>((ref) => const []);

@@ -30,7 +30,7 @@ class AppColors {
   // Text
   static const textHi = Color(0xFFFFFFFF);
   static const textMid = Color(0xFFC9D0FF);
-  static const textLow = Color(0xFF8F9AE6);
+  static const textLow = Color(0xFFADB6F2); // passes 4.5:1 contrast on every background
 
   static const aurora = LinearGradient(
     colors: [Color(0xFF5B6CFF), Color(0xFF8C9BFF)],

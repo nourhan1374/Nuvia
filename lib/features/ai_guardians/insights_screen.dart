@@ -15,14 +15,22 @@ import '../../core/widgets/night_charts.dart';
 import 'widgets/ai_orb.dart';
 import 'widgets/journal_sheet.dart';
 
-class InsightsScreen extends ConsumerWidget {
+/// AI insights: last night's summary on top, then three small tabs instead
+/// of one long page — Guardians (baseline + guardians), Plan (recommendations
+/// + 7-day plan) and Journal (lifestyle journal + alert history).
+class InsightsScreen extends ConsumerStatefulWidget {
   const InsightsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<InsightsScreen> createState() => _InsightsScreenState();
+}
+
+class _InsightsScreenState extends ConsumerState<InsightsScreen> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final unread = ref.watch(unreadAlertsProvider);
-    final alerts = ref.watch(alertsProvider);
-    final journal = ref.watch(journalProvider);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -36,7 +44,7 @@ class InsightsScreen extends ConsumerWidget {
               FadeSlideIn(
                 child: Row(
                   children: [
-                    Expanded(child: Text('AI insights', style: AppText.display(26))),
+                    Expanded(child: Text('AI insights', style: AppText.display(26, weight: FontWeight.w700))),
                     CircleIconButton(
                       icon: Icons.notifications_rounded,
                       badge: unread,
@@ -77,49 +85,109 @@ class InsightsScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              FadeSlideIn(delay: stagger(2), child: const SectionHeader('Your personal baseline')),
-              FadeSlideIn(delay: stagger(3), child: const _BaselineCard()),
-              FadeSlideIn(delay: stagger(4), child: const SectionHeader('Guardians')),
+              const SizedBox(height: 18),
               FadeSlideIn(
-                delay: stagger(5),
-                child: const _GuardianCard(
-                  keyName: 'asthma',
-                  icon: Icons.air_rounded,
-                  title: 'Asthma Sleep Guardian',
-                  description: 'Watches breathing rate, cough sounds, humidity and air quality for patterns unusual for you.',
-                  color: AppColors.teal,
-                  sensors: ['ADXL355', 'INMP441', 'SHT31', 'SGP30'],
+                delay: stagger(2),
+                child: SegmentedPill(
+                  options: const ['Guardians', 'Plan', 'Journal'],
+                  index: _tab,
+                  onChanged: (i) => setState(() => _tab = i),
                 ),
               ),
-              const SizedBox(height: 12),
-              FadeSlideIn(
-                delay: stagger(6),
-                child: const _GuardianCard(
-                  keyName: 'nightmare',
-                  icon: Icons.psychology_rounded,
-                  title: 'Nightmare Guardian',
-                  description: 'Looks for sudden strong movement and load shifts with heart-rate spikes during estimated REM sleep.',
-                  color: AppColors.lilac,
-                  sensors: ['ADXL355', 'FSR', 'INMP441'],
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                switchInCurve: Curves.easeOutCubic,
+                transitionBuilder: (child, a) => FadeTransition(opacity: a, child: child),
+                child: KeyedSubtree(
+                  key: ValueKey(_tab),
+                  child: switch (_tab) {
+                    0 => const _GuardiansTab(),
+                    1 => const _PlanTab(),
+                    _ => const _JournalTab(),
+                  },
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                'Guardians flag unusual patterns compared with your own baseline. They do not diagnose asthma attacks or nightmares.',
-                style: AppText.body(11.5, color: AppColors.textLow, height: 1.45),
-              ),
-              FadeSlideIn(delay: stagger(7), child: const SectionHeader('Recommendations')),
-              FadeSlideIn(delay: stagger(8), child: const _RecommendationCarousel()),
-              FadeSlideIn(delay: stagger(9), child: const SectionHeader('Your 7-day plan')),
-              FadeSlideIn(delay: stagger(10), child: const _PlanCard()),
-              SectionHeader('Lifestyle journal', action: '+ Add entry', onAction: () => showJournalSheet(context)),
-              for (final e in journal.take(3)) _JournalTile(entry: e),
-              SectionHeader('Alert history', action: 'See all', onAction: () => context.push('/notifications')),
-              for (final a in alerts) AlertTile(alert: a),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Your personal baseline and the two Guardians.
+class _GuardiansTab extends StatelessWidget {
+  const _GuardiansTab();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader('Your personal baseline'),
+        const _BaselineCard(),
+        const SectionHeader('Guardians'),
+        const _GuardianCard(
+          keyName: 'asthma',
+          icon: Icons.air_rounded,
+          title: 'Asthma Sleep Guardian',
+          description: 'Watches breathing rate, cough sounds, humidity and air quality for patterns unusual for you.',
+          color: AppColors.teal,
+          sensors: ['ADXL355', 'INMP441', 'SHT31', 'SGP30'],
+        ),
+        const SizedBox(height: 12),
+        const _GuardianCard(
+          keyName: 'nightmare',
+          icon: Icons.psychology_rounded,
+          title: 'Nightmare Guardian',
+          description: 'Looks for sudden strong movement and load shifts with heart-rate spikes during estimated REM sleep.',
+          color: AppColors.lilac,
+          sensors: ['ADXL355', 'FSR', 'INMP441'],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Guardians flag unusual patterns compared with your own baseline. They do not diagnose asthma attacks or nightmares.',
+          style: AppText.body(11.5, color: AppColors.textLow, height: 1.45),
+        ),
+      ],
+    );
+  }
+}
+
+/// Recommendations and the 7-day plan.
+class _PlanTab extends StatelessWidget {
+  const _PlanTab();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader('Recommendations'),
+        _RecommendationCarousel(),
+        SectionHeader('Your 7-day plan'),
+        _PlanCard(),
+      ],
+    );
+  }
+}
+
+/// Lifestyle journal and recent alerts.
+class _JournalTab extends ConsumerWidget {
+  const _JournalTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final alerts = ref.watch(alertsProvider);
+    final journal = ref.watch(journalProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader('Lifestyle journal', action: '+ Add entry', onAction: () => showJournalSheet(context)),
+        for (final e in journal.take(3)) _JournalTile(entry: e),
+        SectionHeader('Alert history', action: 'See all', onAction: () => context.push('/notifications')),
+        for (final a in alerts) AlertTile(alert: a),
+      ],
     );
   }
 }

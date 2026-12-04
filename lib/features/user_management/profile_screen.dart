@@ -63,7 +63,7 @@ class ProfileScreen extends ConsumerWidget {
                     children: [
                       CircleIconButton(icon: Icons.arrow_back_rounded, onTap: () => context.pop()),
                       const SizedBox(width: 14),
-                      Expanded(child: Text('Profile', style: AppText.display(24, weight: FontWeight.w700))),
+                      Expanded(child: Text('Profile', style: AppText.display(22, weight: FontWeight.w700))),
                     ],
                   ),
                 ),

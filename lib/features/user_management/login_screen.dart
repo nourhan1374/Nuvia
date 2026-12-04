@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -65,7 +64,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 24),
-                    const Center(child: Floating(child: FullMoon(size: 110))),
+                    const Center(child: Floating(child: SleeperBadge(size: 110))),
                     const SizedBox(height: 8),
                     const Center(child: NuviaWordmark(size: 18)),
                     const SizedBox(height: 36),

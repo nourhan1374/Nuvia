@@ -15,6 +15,7 @@ dependencies:
   google_fonts: ^6.2.1       # Sora + Manrope typography
   dio: ^5.7.0                # REST API client (Express.js backend)
   flutter_tts: ^4.2.0        # reads bedtime stories aloud (on-device text-to-speech)
+  shared_preferences: ^2.3.0 # small on-device settings (e.g. onboarding already seen)
   cupertino_icons: ^1.0.8
 
   material_ui: any

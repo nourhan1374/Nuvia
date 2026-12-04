@@ -19,7 +19,11 @@ class LiveSensorsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(selectedSensorProvider);
-    final window = ref.watch(liveWindowProvider).valueOrNull ?? const <SensorPacket>[];
+    final live = ref.watch(liveWindowProvider);
+    final window = live.valueOrNull ?? const <SensorPacket>[];
+    final failed = live.hasError && window.isEmpty;
+    // Green only while data is really streaming.
+    final statusColor = failed ? AppColors.coral : (window.isEmpty ? AppColors.textLow : AppColors.mint);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -34,12 +38,14 @@ class LiveSensorsScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Live sensors', style: AppText.display(24, weight: FontWeight.w700)),
+                        Text('Live sensors', style: AppText.display(26, weight: FontWeight.w700)),
                         Row(children: [
-                          const PulsingDot(color: AppColors.mint, size: 6),
+                          PulsingDot(color: statusColor, size: 6),
                           Text(
-                            window.isEmpty ? 'Connecting…' : 'Streaming · ${window.last.rssi} dBm',
-                            style: AppText.body(12, color: AppColors.mint, weight: FontWeight.w600),
+                            failed
+                                ? 'Not connected'
+                                : (window.isEmpty ? 'Connecting…' : 'Streaming · ${window.last.rssi} dBm'),
+                            style: AppText.body(12, color: statusColor, weight: FontWeight.w600),
                           ),
                         ]),
                       ],
@@ -52,7 +58,9 @@ class LiveSensorsScreen extends ConsumerWidget {
             _SensorSelector(selected: selected, onSelect: (i) => ref.read(selectedSensorProvider.notifier).state = i),
             const SizedBox(height: 6),
             Expanded(
-              child: window.isEmpty
+              child: failed
+                  ? ConnectionErrorView(onRetry: () => ref.invalidate(liveWindowProvider))
+                  : window.isEmpty
                   ? const Center(child: CircularProgressIndicator(color: AppColors.lavender))
                   : AnimatedSwitcher(
                       duration: const Duration(milliseconds: 450),

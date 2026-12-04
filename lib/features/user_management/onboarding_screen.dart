@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../core/api/providers.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -11,14 +14,14 @@ import '../../core/widgets/sensor_chart.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/starfield_background.dart';
 
-class OnboardingScreen extends StatefulWidget {
+class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
   @override
-  State<OnboardingScreen> createState() => _OnboardingScreenState();
+  ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _pc = PageController();
   int _page = 0;
 
@@ -34,9 +37,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
+  /// Leaves onboarding for good: it won't show again on this device.
+  void _finish() {
+    ref.read(prefsProvider).setBool(kOnboardingSeenKey, true);
+    context.go('/login');
+  }
+
   void _next() {
     if (_page == _pages.length - 1) {
-      context.go('/login');
+      _finish();
     } else {
       _pc.nextPage(duration: const Duration(milliseconds: 600), curve: Curves.easeInOutCubic);
     }
@@ -52,7 +61,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: () => context.go('/login'),
+                  onPressed: _finish,
                   child: Text('Skip', style: AppText.body(14, color: AppColors.textMid, weight: FontWeight.w700)),
                 ),
               ),

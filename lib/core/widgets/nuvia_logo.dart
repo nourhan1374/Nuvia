@@ -1,69 +1,82 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
-import 'motion.dart';
 
-/// Glowing full moon with a softly pulsing halo — NUVIA's mark.
-class FullMoon extends StatefulWidget {
-  const FullMoon({super.key, this.size = 96});
+/// NUVIA's mark: a tiny flat sleeper on the smart mattress inside a round
+/// badge, matching the bed illustration used across the app. Static; wrap it
+/// in [Floating] for a gentle bob.
+class SleeperBadge extends StatelessWidget {
+  const SleeperBadge({super.key, this.size = 96});
   final double size;
 
   @override
-  State<FullMoon> createState() => _FullMoonState();
-}
-
-class _FullMoonState extends State<FullMoon> with SingleTickerProviderStateMixin, LoopingAnimation {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 4));
-
-  @override
-  AnimationController get loop => _c;
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(widget.size), painter: _MoonPainter(_c));
+      CustomPaint(size: Size.square(size), painter: const _SleeperBadgePainter());
 }
 
-class _MoonPainter extends CustomPainter {
-  _MoonPainter(this.a) : super(repaint: a);
-  final Animation<double> a;
+class _SleeperBadgePainter extends CustomPainter {
+  const _SleeperBadgePainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.width * 0.3;
-    final pulse = 0.8 + 0.2 * math.sin(a.value * math.pi * 2);
+    // Drawn on a 100 × 100 grid, scaled to the requested size.
+    canvas.save();
+    canvas.scale(size.width / 100);
+    Paint solid(Color c) => Paint()..color = c;
+
+    canvas.drawCircle(const Offset(50, 50), 46, solid(AppColors.surface));
     canvas.drawCircle(
-      c,
-      size.width / 2,
+      const Offset(50, 50),
+      46,
       Paint()
-        ..shader = RadialGradient(colors: [
-          Colors.white.withValues(alpha: 0.45 * pulse),
-          Colors.white.withValues(alpha: 0),
-        ]).createShader(Rect.fromCircle(center: c, radius: size.width / 2)),
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = AppColors.lavender.withValues(alpha: 0.5),
     );
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-0.35, -0.35),
-          colors: [Colors.white, Color(0xFFDCE2FF)],
-        ).createShader(Rect.fromCircle(center: c, radius: r)),
+    // mattress and its sleeping surface
+    canvas.drawRRect(RRect.fromLTRBR(18, 58, 82, 74, const Radius.circular(6)), solid(const Color(0xFF8D9AF8)));
+    canvas.drawRRect(RRect.fromLTRBR(18, 58, 82, 63, const Radius.circular(3)), solid(const Color(0xFFE6EAFF)));
+    // pillow, hair, face
+    canvas.drawOval(Rect.fromCenter(center: const Offset(31, 55), width: 22, height: 12), solid(const Color(0xFFF5F6FF)));
+    canvas.drawCircle(const Offset(30, 48), 7.5, solid(const Color(0xFF2E1F4F)));
+    canvas.drawCircle(const Offset(32, 49.5), 5.6, solid(const Color(0xFFF7CDB0)));
+    // duvet over the body
+    canvas.drawPath(
+      Path()
+        ..moveTo(38, 58)
+        ..cubicTo(40, 50, 46, 48, 52, 49)
+        ..cubicTo(58, 50, 60, 45, 66, 45)
+        ..cubicTo(74, 45, 80, 50, 82, 58)
+        ..close(),
+      solid(const Color(0xFFA48FF7)),
     );
-    final crater = Paint()..color = const Color(0xFFC5CEF7).withValues(alpha: 0.7);
-    canvas.drawCircle(c + Offset(r * 0.32, -r * 0.18), r * 0.2, crater);
-    canvas.drawCircle(c + Offset(-r * 0.35, r * 0.3), r * 0.13, crater);
-    canvas.drawCircle(c + Offset(r * 0.12, r * 0.48), r * 0.09, crater);
-    canvas.drawCircle(c + Offset(-r * 0.15, -r * 0.45), r * 0.07, crater);
+    // two little z's
+    final z = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(
+      Path()
+        ..moveTo(58, 30)
+        ..lineTo(65, 30)
+        ..lineTo(58, 38)
+        ..lineTo(65, 38),
+      z
+        ..strokeWidth = 2.4
+        ..color = Colors.white,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(68, 20)
+        ..lineTo(73, 20)
+        ..lineTo(68, 26)
+        ..lineTo(73, 26),
+      z
+        ..strokeWidth = 2
+        ..color = Colors.white.withValues(alpha: 0.7),
+    );
+    canvas.restore();
   }
 
   @override
