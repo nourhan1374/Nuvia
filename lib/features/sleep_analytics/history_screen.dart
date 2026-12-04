@@ -44,7 +44,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   Row(
                     children: [
                       Expanded(child: Text('Sleep history', style: AppText.display(26))),
-                      CircleIconButton(icon: Icons.ios_share_rounded, onTap: () => showExportSheet(context)),
+                      CircleIconButton(icon: Icons.ios_share_rounded, onTap: () => showExportSheet(context, range: _view)),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -222,32 +222,49 @@ class _NightReport extends StatelessWidget {
         FadeSlideIn(
           child: GlassCard(
             glow: AppColors.score(night.score),
-            child: Row(
+            child: Column(
               children: [
-                ScoreRing(
-                  value: night.score / 100,
-                  size: 136,
-                  colors: [AppColors.lavender, AppColors.sky, AppColors.score(night.score)],
-                  centerBuilder: (v) => Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('${(v * 100).round()}', style: AppText.display(38, weight: FontWeight.w700)),
-                      Text('SCORE', style: AppText.label),
-                    ],
-                  ),
+                Row(
+                  children: [
+                    ScoreRing(
+                      value: night.score / 100,
+                      size: 118,
+                      colors: [AppColors.lavender, AppColors.sky, AppColors.score(night.score)],
+                      centerBuilder: (v) => Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('${(v * 100).round()}', style: AppText.display(34, weight: FontWeight.w700)),
+                          Text('SCORE', style: AppText.label),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${weekdayLong[d.weekday - 1]}, ${d.day} ${monthShort[d.month - 1]}', style: AppText.body(13)),
+                          const SizedBox(height: 2),
+                          Text(night.qualityLabel, style: AppText.display(24, color: AppColors.score(night.score))),
+                          const SizedBox(height: 6),
+                          Text(_verdict(night), style: AppText.body(12.5, height: 1.4)),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.bgDeep.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
                     children: [
-                      Text('${weekdayShort[d.weekday - 1]}, ${d.day} ${monthShort[d.month - 1]}', style: AppText.body(12.5)),
-                      const SizedBox(height: 2),
-                      Text(night.qualityLabel, style: AppText.display(22, color: AppColors.score(night.score))),
-                      const SizedBox(height: 12),
-                      _KV(icon: Icons.bedtime_rounded, label: 'Slept', value: night.durationLabel),
-                      _KV(icon: Icons.speed_rounded, label: 'Efficiency', value: '${(night.efficiency * 100).round()}%'),
-                      _KV(icon: Icons.schedule_rounded, label: 'In bed', value: '${hhmm(night.bedtime)} – ${hhmm(night.wakeTime)}'),
+                      _Fact(icon: Icons.bedtime_rounded, label: 'Asleep', value: night.durationLabel),
+                      _Fact(icon: Icons.speed_rounded, label: 'Efficiency', value: '${(night.efficiency * 100).round()}%'),
+                      _Fact(icon: Icons.schedule_rounded, label: 'In bed', value: '${hhmm(night.bedtime)}–${hhmm(night.wakeTime)}'),
                     ],
                   ),
                 ),
@@ -313,10 +330,10 @@ class _NightReport extends StatelessWidget {
         _section(5, 'INMP441', AppColors.mic, 'Sound', Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              Expanded(child: Text('Sound & snoring', style: AppText.display(16))),
+            Text('Sound & snoring', style: AppText.display(16)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, runSpacing: 6, children: [
               ChipTag('${night.snoreEvents} snores', color: AppColors.mic),
-              const SizedBox(width: 6),
               ChipTag('${night.coughEvents} coughs', color: AppColors.pink),
             ]),
             const SizedBox(height: 12),
@@ -378,44 +395,33 @@ class _NightReport extends StatelessWidget {
 
   Widget _section(int i, String sensor, Color color, String tag, Widget child) => Padding(
         padding: const EdgeInsets.only(top: 14),
-        child: FadeSlideIn(
-          delay: stagger(i),
-          child: GlassCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ChipTag(sensorLabel(sensor), color: color, icon: kSensors.firstWhere((s) => s.part == sensor).icon),
-                const SizedBox(height: 12),
-                child,
-              ],
-            ),
-          ),
-        ),
+        child: FadeSlideIn(delay: stagger(i), child: GlassCard(child: child)),
       );
+
+  /// One plain sentence about the night, from its own numbers.
+  static String _verdict(SleepNight n) {
+    final deep = n.stageMinutes(SleepStage.deep).round();
+    final restless = n.restlessMoments;
+    final calm = restless <= 3 ? 'a calm night' : '$restless restless moments';
+    return '${n.durationLabel} asleep with $deep min of deep sleep and $calm.';
+  }
 }
 
-class _KV extends StatelessWidget {
-  const _KV({required this.icon, required this.label, required this.value});
+/// One fact in the score card's bottom row: icon, value, label.
+class _Fact extends StatelessWidget {
+  const _Fact({required this.icon, required this.label, required this.value});
   final IconData icon;
   final String label, value;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
+    return Expanded(
+      child: Column(
         children: [
-          Icon(icon, size: 15, color: AppColors.textLow),
-          const SizedBox(width: 6),
-          Text(label, style: AppText.body(12.5)),
-          const Spacer(),
-          Flexible(
-            child: Text(
-              value,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.body(12.5, color: AppColors.textHi, weight: FontWeight.w800),
-            ),
-          ),
+          Icon(icon, size: 16, color: AppColors.textLow),
+          const SizedBox(height: 4),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: AppText.display(15))),
+          Text(label, style: AppText.body(11.5, color: AppColors.textLow)),
         ],
       ),
     );

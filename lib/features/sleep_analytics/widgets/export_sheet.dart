@@ -1,153 +1,252 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api/providers.dart';
-import '../../../core/export/file_download.dart';
+import '../../../core/api/shared_reports.dart';
+import '../../../core/export/csv_export.dart';
 import '../../../core/export/sleep_csv.dart';
+import '../../../core/models/sleep_night.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/glass_card.dart';
 
-/// Export / share sheet. "CSV data" makes a real file from the recorded
-/// nights (a download on web). The other formats are still simulated — plug in
-/// the `pdf` and `share_plus` packages for real files.
-Future<void> showExportSheet(BuildContext context) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const _ExportSheet(),
-    );
+/// Export / share sheet. CSV builds a real file from the recorded nights and
+/// "Send to doctor" delivers the same nights to the doctor dashboard. PDF and
+/// image are still simulated (plug in the `pdf` package for a real PDF).
+///
+/// [range] starts on the History view the user came from:
+/// 0 last night, 1 seven days, 2 thirty days.
+Future<void> showExportSheet(BuildContext context, {int range = 1}) =>
+    showNuviaSheet<void>(context, builder: (_) => _ExportSheet(host: context, initialRange: range));
 
 class _ExportSheet extends ConsumerStatefulWidget {
-  const _ExportSheet();
+  const _ExportSheet({required this.host, required this.initialRange});
+
+  /// The screen that opened the sheet: the CSV preview opens from it.
+  final BuildContext host;
+  final int initialRange;
 
   @override
   ConsumerState<_ExportSheet> createState() => _ExportSheetState();
 }
 
 class _ExportSheetState extends ConsumerState<_ExportSheet> {
-  int _format = 0;
-  int _range = 1;
+  int _format = 1; // CSV: the one most people come here for
+  late int _range = widget.initialRange;
+  int _csvDetail = 0; // 0 one row per night · 1 every 10 minutes (raw sensor values)
   bool _loading = false;
+  String? _error;
   bool _done = false;
-  String? _savedNote; // where the CSV went, shown on the success screen
-
-  static const _csvFormat = 1;
-  static const _rangeNights = [1, 7, 30];
-  static const _rangeFile = ['last-night', '7-days', '30-days'];
 
   static const _formats = [
     (Icons.picture_as_pdf_rounded, 'PDF report', 'Charts and summary', AppColors.coral),
-    (Icons.table_chart_rounded, 'CSV data', 'Raw nightly values', AppColors.teal),
-    (Icons.medical_services_rounded, 'Send to doctor', 'Via the doctor dashboard', AppColors.sky),
-    (Icons.image_rounded, 'Share image', 'A pretty summary card', AppColors.lavender),
+    (Icons.table_chart_rounded, 'CSV data', 'Every night, every sensor', AppColors.teal),
+    (Icons.medical_services_rounded, 'Send to doctor', 'Appears on their NUVIA dashboard', AppColors.sky),
+    (Icons.image_rounded, 'Share image', 'A summary card for friends', AppColors.lavender),
   ];
+  static const _actions = ['Create PDF', 'Create CSV', 'Send to doctor', 'Create image'];
+  static const _rangeLabels = ['Last night', 'Last 7 days', 'Last 30 days'];
+  static const _rangeFiles = ['sleep-last-night', 'sleep-7-days', 'sleep-30-days'];
 
-  Future<void> _generate() async {
+  List<SleepNight> get _nights => ref.read(historyProvider).take(const [1, 7, 30][_range]).toList();
+
+  Future<void> _go() async {
+    setState(() => _error = null);
+    switch (_format) {
+      case 1:
+        return _exportCsv();
+      case 2:
+        return _sendToDoctor();
+    }
     setState(() => _loading = true);
-    String? note;
-    if (_format == _csvFormat) {
-      final all = ref.read(historyProvider); // index 0 = last night
-      final nights = all.take(_rangeNights[_range]).toList();
-      final name = 'nuvia-sleep-${_rangeFile[_range]}-${SleepCsv.today()}.csv';
-      final saved = await saveTextFile(name, SleepCsv.raw(nights));
-      note = saved ? 'Saved to your Downloads as $name' : 'CSV copied to the clipboard. Paste it into a spreadsheet.';
-    } else {
-      await Future<void>.delayed(const Duration(milliseconds: 1500));
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _done = true;
+    });
+  }
+
+  /// Builds the CSV for the chosen range and opens it in the preview sheet.
+  Future<void> _exportCsv() async {
+    final raw = _csvDetail == 1;
+    final csv = raw ? SleepCsv.raw(_nights) : SleepCsv.summary(_nights);
+    final name = csvFileName('${_rangeFiles[_range]}${raw ? '-raw' : ''}');
+    final host = widget.host;
+    Navigator.pop(context); // close this sheet, then show the file
+    if (host.mounted) await showCsvSheet(host, fileName: name, csv: csv);
+  }
+
+  /// Sends the summary and every night to the doctor. Asks for permission
+  /// first if "Share with my doctor" is off in Profile.
+  Future<void> _sendToDoctor() async {
+    if (!(ref.read(settingsProvider)['share_doctor'] ?? false)) {
+      final allow = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          backgroundColor: AppColors.surfaceHi,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: Text('Share with your doctor?', style: AppText.display(18)),
+          content: Text(
+            'Your doctor will see the reports you send from NUVIA. '
+            'You can turn this off any time in Profile → Privacy.',
+            style: AppText.body(14),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Not now')),
+            TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Allow and send')),
+          ],
+        ),
+      );
+      if (allow != true || !mounted) return;
+      ref.read(settingsProvider.notifier).toggle('share_doctor');
+    }
+
+    setState(() => _loading = true);
+    final user = ref.read(userProvider);
+    final name = '${user.firstName} ${user.lastName}'.trim();
+    try {
+      await ref.read(sharedReportsProvider.notifier).send(
+            patientName: name.isEmpty ? 'NUVIA user' : name,
+            patientEmail: user.email,
+            rangeLabel: _rangeLabels[_range],
+            nights: _nights,
+            fileName: csvFileName(_rangeFiles[_range]),
+          );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = "The report didn't reach your doctor. Check your internet connection and try again.";
+      });
+      return;
     }
     if (!mounted) return;
     setState(() {
       _loading = false;
       _done = true;
-      _savedNote = note;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.all(10),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: AnimatedSize(
-          duration: const Duration(milliseconds: 400),
-          curve: Curves.easeOutCubic,
-          child: _done ? _success() : _options(),
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+        child: _done ? _success() : _options(),
       ),
     );
   }
 
   Widget _options() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Center(
-          child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4))),
-        ),
-        const SizedBox(height: 16),
-        Text('Export report', style: AppText.display(20)),
-        const SizedBox(height: 14),
-        SegmentedPill(options: const ['Last night', '7 days', '30 days'], index: _range, onChanged: (i) => setState(() => _range = i)),
-        const SizedBox(height: 14),
-        for (var i = 0; i < _formats.length; i++)
-          Pressable(
-            onTap: () => setState(() => _format = i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                color: i == _format ? _formats[i].$4.withValues(alpha: 0.12) : Colors.white.withValues(alpha: 0.03),
-                border: Border.all(color: i == _format ? _formats[i].$4.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.06)),
-              ),
-              child: Row(
-                children: [
-                  IconBubble(_formats[i].$1, color: _formats[i].$4, size: 38),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(_formats[i].$2, style: AppText.body(14.5, color: AppColors.textHi, weight: FontWeight.w700)),
-                        Text(_formats[i].$3, style: AppText.body(12)),
-                      ],
-                    ),
-                  ),
-                  AnimatedScale(
-                    scale: i == _format ? 1 : 0,
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOutBack,
-                    child: Icon(Icons.check_circle_rounded, color: _formats[i].$4),
-                  ),
-                ],
-              ),
-            ),
+    final summary = ReportSummary.of(_nights);
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SheetHandle(),
+          const SizedBox(height: 16),
+          Text('Export your sleep', style: AppText.display(20)),
+          const SizedBox(height: 14),
+          SegmentedPill(
+            options: const ['Last night', '7 days', '30 days'],
+            index: _range,
+            onChanged: (i) => setState(() => _range = i),
           ),
-        const SizedBox(height: 10),
-        GradientButton(label: 'Generate', icon: Icons.auto_awesome_rounded, loading: _loading, onPressed: _generate),
-      ],
+          const SizedBox(height: 10),
+          // What the file or report will contain, from the recorded nights.
+          _ReportPreview(summary),
+          const SizedBox(height: 14),
+          for (var i = 0; i < _formats.length; i++) _formatTile(i),
+          if (_format == 1) ...[
+            const SizedBox(height: 2),
+            SegmentedPill(
+              height: 40,
+              options: const ['One row per night', 'Every 10 minutes'],
+              index: _csvDetail,
+              onChanged: (i) => setState(() => _csvDetail = i),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 4),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.error_outline_rounded, color: AppColors.coral, size: 18),
+              const SizedBox(width: 8),
+              Expanded(child: Text(_error!, style: AppText.body(12.5, color: AppColors.textHi))),
+            ]),
+          ],
+          const SizedBox(height: 10),
+          GradientButton(
+            label: _actions[_format],
+            icon: _formats[_format].$1,
+            loading: _loading,
+            onPressed: summary.nights == 0 ? null : _go,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _formatTile(int i) {
+    final (icon, title, subtitle, color) = _formats[i];
+    final selected = i == _format;
+    return Semantics(
+      selected: selected,
+      child: Pressable(
+        onTap: () => setState(() {
+          _format = i;
+          _error = null;
+        }),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            color: selected ? color.withValues(alpha: 0.12) : Colors.white.withValues(alpha: 0.04),
+            border: Border.all(color: selected ? color.withValues(alpha: 0.55) : Colors.white.withValues(alpha: 0.07)),
+          ),
+          child: Row(
+            children: [
+              IconBubble(icon, color: color, size: 38),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: AppText.body(14.5, color: AppColors.textHi, weight: FontWeight.w700)),
+                    Text(subtitle, style: AppText.body(12)),
+                  ],
+                ),
+              ),
+              AnimatedScale(
+                scale: selected ? 1 : 0,
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutBack,
+                child: Icon(Icons.check_circle_rounded, color: color),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
   Widget _success() {
+    final toDoctor = _format == 2;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         const SizedBox(height: 10),
         TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 900),
-          curve: Curves.elasticOut,
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeOutBack,
           builder: (context, v, child) => Transform.scale(scale: v, child: child),
           child: Container(
             width: 84,
@@ -155,25 +254,56 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: AppColors.aurora,
-              boxShadow: [BoxShadow(color: AppColors.teal.withValues(alpha: 0.5), blurRadius: 30)],
+              boxShadow: [BoxShadow(color: AppColors.violet.withValues(alpha: 0.5), blurRadius: 30)],
             ),
-            child: const Icon(Icons.check_rounded, color: Colors.white, size: 44),
+            child: Icon(toDoctor ? Icons.send_rounded : Icons.check_rounded, color: Colors.white, size: 40),
           ),
         ),
         const SizedBox(height: 16),
-        Text('Report ready', style: AppText.display(22)),
+        Text(toDoctor ? 'Sent to your doctor' : 'Report ready', style: AppText.display(22)),
         const SizedBox(height: 6),
         Text(
-          '${_formats[_format].$2} · ${const ['Last night', 'Last 7 days', 'Last 30 days'][_range]}',
+          toDoctor
+              ? '${_rangeLabels[_range]} is now on their NUVIA dashboard.'
+              : '${_formats[_format].$2}, ${_rangeLabels[_range].toLowerCase()}',
+          textAlign: TextAlign.center,
           style: AppText.body(14),
         ),
-        if (_savedNote != null) ...[
-          const SizedBox(height: 8),
-          Text(_savedNote!, textAlign: TextAlign.center, style: AppText.body(13, color: AppColors.textMid)),
-        ],
         const SizedBox(height: 22),
         GradientButton(label: 'Done', onPressed: () => Navigator.pop(context)),
       ],
+    );
+  }
+}
+
+/// What's inside, from the recorded nights: count, score, sleep, heart rate.
+class _ReportPreview extends StatelessWidget {
+  const _ReportPreview(this.s);
+  final ReportSummary s;
+
+  @override
+  Widget build(BuildContext context) {
+    if (s.nights == 0) {
+      return Text('No nights recorded in this range yet.', style: AppText.body(12.5));
+    }
+    Widget stat(String value, String label) => Expanded(
+          child: Column(children: [
+            Text(value, style: AppText.display(16)),
+            Text(label, style: AppText.body(11.5, color: AppColors.textLow)),
+          ]),
+        );
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.bgDeep.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(children: [
+        stat('${s.nights}', s.nights == 1 ? 'night' : 'nights'),
+        stat('${s.avgScore}', 'avg score'),
+        stat(s.sleepLabel, 'avg sleep'),
+        stat('${s.avgHeartRate}', 'avg bpm'),
+      ]),
     );
   }
 }

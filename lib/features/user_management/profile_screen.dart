@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/providers.dart';
-import '../../core/export/file_download.dart';
+import '../../core/export/csv_export.dart';
 import '../../core/export/sleep_csv.dart';
 import '../../core/models/user_profile.dart';
 import '../../core/theme/app_colors.dart';
@@ -235,12 +235,12 @@ class ProfileScreen extends ConsumerWidget {
                         title: 'Download my data',
                         subtitle: 'All sessions as a CSV file',
                         trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textLow),
-                        onTap: () async {
-                          final name = 'nuvia-all-sessions-${SleepCsv.today()}.csv';
-                          final saved = await saveTextFile(name, SleepCsv.summary(ref.read(historyProvider)));
-                          if (!context.mounted) return;
-                          showNuviaSnack(context, saved ? 'Saved to your Downloads as $name' : 'Your data was copied to the clipboard as CSV');
-                        },
+                        // Opens the table preview; Save downloads it on web, shares it on phones.
+                        onTap: () => showCsvSheet(
+                          context,
+                          fileName: csvFileName('all-sessions'),
+                          csv: SleepCsv.summary(ref.read(historyProvider)),
+                        ),
                       ),
                     ]),
                   ),

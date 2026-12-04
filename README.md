@@ -61,6 +61,12 @@ The backend must check the same rules.
   chart. Gauges for temperature, humidity (animated water) and air quality.
 - **History**: score ring, estimated sleep timeline, then one chart card per
   sensor for the selected night. Week and month views and a calendar.
+  The share button exports a real **CSV** (last night / 7 / 30 days), either
+  one row per night or every 10 minutes (raw sensor values): a table preview,
+  then Copy or Save / Share (a download on the web, the share sheet on phones).
+  **Send to doctor** (asks for consent if "Share with my doctor" is off) puts
+  the report on the doctor dashboard under "Reports from patients".
+  Profile → Download my data exports every session as CSV.
 - **Modes**: sleep calendar, program toggles (bed time, alarm, auto-track via
   FSR, smart wake via ADXL355), the 9 modes and mode detail.
 - **AI**: summary, baseline chart, Guardians showing which sensors they use,
@@ -68,6 +74,31 @@ The backend must check the same rules.
 - **Setup** (no radar): enter the mattress code → Wi-Fi → live self-test of
   all 5 sensors → done.
 - **Doctor dashboard**: overview, patients and alerts. No "my sleep" button.
+  Reports sent by sleepers appear at the top of the overview; each patient's
+  export sheet has a real "Raw nightly data (CSV)".
+
+### Report API (backend to-do)
+
+"Send to doctor" builds one request from the recorded nights
+(`reportRequestBody` in `core/api/shared_reports.dart`). With
+`useMockData = false` it is sent as `POST /reports`:
+
+```json
+{
+  "patient": {"name": "Mona Adel", "email": "mona@example.com"},
+  "range": "Last 7 days",
+  "summary": {"nights": 7, "from": "2026-11-28", "to": "2026-12-04",
+              "avg_score": 92, "avg_sleep_min": 439, "avg_efficiency_pct": 95,
+              "avg_hr_bpm": 61, "avg_breathing_rpm": 15.0,
+              "total_snore_events": 140, "total_cough_events": 21, "total_bed_exits": 9},
+  "nights": [{"date": "2026-12-04", "score": 92, "bedtime": "23:20", "...": "..."}],
+  "csv": "date,score,...\r\n2026-12-04,92,..."
+}
+```
+
+`nights` uses exactly the CSV columns, so the file and the request always
+match. While mock data is on, sent reports live in memory and appear on the
+dashboard of a doctor who signs in on the same phone.
 
 ## Module ownership
 

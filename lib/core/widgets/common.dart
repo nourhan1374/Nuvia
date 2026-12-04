@@ -501,6 +501,7 @@ String two(int n) => n.toString().padLeft(2, '0');
 String hhmm(DateTime d) => '${two(d.hour)}:${two(d.minute)}';
 String tod(TimeOfDay t) => '${two(t.hour)}:${two(t.minute)}';
 const weekdayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const weekdayLong = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const monthShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 void showNuviaSnack(BuildContext context, String text, {IconData icon = Icons.check_circle_rounded}) {
