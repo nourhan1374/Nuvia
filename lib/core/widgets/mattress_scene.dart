@@ -323,21 +323,26 @@ class _ScenePainter extends CustomPainter {
       _sparkle(canvas, p(x, y), s, star);
     }
 
-    // ── Floating z z z
+    // ── Floating z z z, drawn as strokes (no text layout every frame)
+    final zPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
     for (var i = 0; i < 3; i++) {
       final k = ((time * 0.3) + i / 3) % 1;
-      final tp = TextPainter(
-        text: TextSpan(
-          text: 'z',
-          style: TextStyle(
-            fontSize: 12 + k * 10,
-            fontWeight: FontWeight.w700,
-            color: Colors.white.withValues(alpha: (active ? 0.85 : 0.45) * math.sin(k * math.pi)),
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, head + Offset(fr * 0.6 + k * w * 0.08, -fr * 1.5 - k * h * 0.22 - 14));
+      final zs = 7 + k * 6; // glyph size grows as it rises
+      final o = head + Offset(fr * 0.6 + k * w * 0.08, -fr * 1.5 - k * h * 0.22 - zs);
+      zPaint
+        ..strokeWidth = zs * 0.2
+        ..color = Colors.white.withValues(alpha: (active ? 0.85 : 0.45) * math.sin(k * math.pi));
+      canvas.drawPath(
+        Path()
+          ..moveTo(o.dx, o.dy)
+          ..lineTo(o.dx + zs * 0.75, o.dy)
+          ..lineTo(o.dx, o.dy + zs * 0.85)
+          ..lineTo(o.dx + zs * 0.75, o.dy + zs * 0.85),
+        zPaint,
+      );
     }
 
     canvas.restore();

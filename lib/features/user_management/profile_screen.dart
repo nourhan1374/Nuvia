@@ -47,220 +47,261 @@ class ProfileScreen extends ConsumerWidget {
     final displayName = isDoctor
         ? (user.name.isEmpty ? 'Doctor account' : 'Dr. ${user.name}')
         : user.name;
+    void edit() => _editProfile(context, ref, user);
     return Scaffold(
       body: StarfieldBackground(
         showClouds: false,
         child: SafeArea(
-        bottom: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FadeSlideIn(
-                child: Row(
-                  children: [
-                    CircleIconButton(icon: Icons.arrow_back_rounded, onTap: () => context.pop()),
-                    const SizedBox(width: 14),
-                    Expanded(child: Text('Profile', style: AppText.display(24, weight: FontWeight.w700))),
-                    CircleIconButton(icon: Icons.edit_rounded, onTap: () => _editProfile(context, ref, user)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 22),
-              FadeSlideIn(
-                delay: stagger(1),
-                child: Center(
-                  child: Column(
+          bottom: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FadeSlideIn(
+                  child: Row(
                     children: [
-                      _AvatarRing(initials: user.initials),
-                      const SizedBox(height: 14),
-                      Text(displayName, style: AppText.display(22)),
-                      const SizedBox(height: 4),
-                      Text(user.email, style: AppText.body(14)),
-                      if (user.nationality.isNotEmpty || user.phone.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          [user.nationality, user.phone].where((s) => s.isNotEmpty).join(' · '),
-                          style: AppText.body(13, color: AppColors.textLow),
-                        ),
-                      ],
+                      CircleIconButton(icon: Icons.arrow_back_rounded, onTap: () => context.pop()),
+                      const SizedBox(width: 14),
+                      Expanded(child: Text('Profile', style: AppText.display(24, weight: FontWeight.w700))),
                     ],
                   ),
                 ),
-              ),
-              if (!isDoctor) ...[
-              const SizedBox(height: 20),
-              FadeSlideIn(
-                delay: stagger(2),
-                child: Row(
-                  children: [
-                    Expanded(child: _Stat(label: 'Age', value: '${user.age}', unit: 'yrs')),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _Stat(
-                        label: 'Height',
-                        value: metric ? '${user.heightCm}' : (user.heightCm / 2.54).toStringAsFixed(0),
-                        unit: metric ? 'cm' : 'in',
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _Stat(
-                        label: 'Weight',
-                        value: metric ? '${user.weightKg}' : (user.weightKg * 2.2046).toStringAsFixed(0),
-                        unit: metric ? 'kg' : 'lb',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              ],
-              SectionHeader(isDoctor ? 'Account type' : 'Sleep mode'),
-              if (isDoctor)
-                const GlassCard(
-                  padding: EdgeInsets.symmetric(vertical: 6),
-                  child: _SettingTile(
-                    icon: Icons.medical_services_rounded,
-                    color: AppColors.teal,
-                    title: 'Doctor',
-                    subtitle: 'You only see what your patients choose to share',
-                    trailing: Icon(Icons.lock_rounded, color: AppColors.textLow, size: 18),
-                  ),
-                )
-              else
-              Builder(builder: (context) {
-                final active = ref.watch(activeModeProvider);
-                return GlassCard(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: _SettingTile(
-                    icon: active.icon,
-                    color: active.colors.first,
-                    title: active.name,
-                    subtitle: '${active.tagline} · tap to change',
-                    trailing: const Icon(Icons.swap_horiz_rounded, color: AppColors.textLow, size: 18),
-                    onTap: () => context.push('/modes/change'),
-                  ),
-                );
-              }),
-              if (!isDoctor) ...[
-              const SectionHeader('My devices'),
-              for (var i = 0; i < devices.length; i++)
+                const SizedBox(height: 18),
+
+                // ── Who you are: avatar, name, email, one clear Edit action
                 FadeSlideIn(
-                  delay: stagger(3 + i),
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _DeviceCard(device: devices[i], onTap: () => _deviceSheet(context, ref, devices[i])),
+                  delay: stagger(1),
+                  child: GlassCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            _Avatar(initials: user.initials),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.display(20)),
+                                  const SizedBox(height: 3),
+                                  Text(user.email, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body(13.5)),
+                                  const SizedBox(height: 8),
+                                  if (isDoctor)
+                                    const ChipTag('Doctor account', color: AppColors.teal, icon: Icons.medical_services_rounded)
+                                  else
+                                    Builder(builder: (context) {
+                                      final active = ref.watch(activeModeProvider);
+                                      return ChipTag('${active.name} mode', color: active.colors.first, icon: active.icon);
+                                    }),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        _SmallButton(icon: Icons.edit_rounded, label: 'Edit profile', onTap: edit),
+                      ],
+                    ),
                   ),
                 ),
-              FadeSlideIn(
-                delay: stagger(4),
-                child: Pressable(
-                  onTap: () => context.push('/pair'),
-                  child: CustomPaint(
-                    painter: _DashedBorder(),
-                    child: SizedBox(
-                      height: 64,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.add_circle_rounded, color: AppColors.lavender),
-                          const SizedBox(width: 10),
-                          Text(devices.isEmpty ? 'Pair your mattress' : 'Pair a new mattress',
-                              style: AppText.body(14.5, color: AppColors.lavender, weight: FontWeight.w800)),
-                        ],
+
+                if (!isDoctor) ...[
+                  const SizedBox(height: 12),
+                  FadeSlideIn(
+                    delay: stagger(2),
+                    child: Row(
+                      children: [
+                        Expanded(child: _Stat(label: 'Age', value: '${user.age}', unit: 'yrs')),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _Stat(
+                            label: 'Height',
+                            value: metric ? '${user.heightCm}' : (user.heightCm / 2.54).toStringAsFixed(0),
+                            unit: metric ? 'cm' : 'in',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _Stat(
+                            label: 'Weight',
+                            value: metric ? '${user.weightKg}' : (user.weightKg * 2.2046).toStringAsFixed(0),
+                            unit: metric ? 'kg' : 'lb',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // ── Personal details as readable rows instead of one grey line
+                  const SectionHeader('Personal details'),
+                  GlassCard(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(
+                      children: [
+                        _InfoRow(
+                          icon: Icons.phone_rounded,
+                          label: 'Phone',
+                          value: user.phone.isEmpty ? 'Add your phone number' : _prettyPhone(user.phone, user.nationality),
+                          onTap: edit,
+                        ),
+                        _InfoRow(
+                          icon: Icons.flag_rounded,
+                          label: 'Nationality',
+                          value: user.nationality.isEmpty ? 'Not set' : user.nationality,
+                          onTap: edit,
+                        ),
+                        _InfoRow(
+                          icon: Icons.cake_rounded,
+                          label: 'Birth date',
+                          value: user.birthDate == null ? 'Not set' : formatBirthDate(user.birthDate!),
+                          onTap: edit,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SectionHeader('Sleep mode'),
+                  Builder(builder: (context) {
+                    final active = ref.watch(activeModeProvider);
+                    return GlassCard(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: _SettingTile(
+                        icon: active.icon,
+                        color: active.colors.first,
+                        title: active.name,
+                        subtitle: active.tagline,
+                        trailing: Text('Change', style: AppText.body(13, color: AppColors.lavender, weight: FontWeight.w700)),
+                        onTap: () => context.push('/modes/change'),
+                      ),
+                    );
+                  }),
+
+                  const SectionHeader('My mattresses'),
+                  for (var i = 0; i < devices.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _DeviceCard(device: devices[i], onTap: () => _deviceSheet(context, ref, devices[i])),
+                    ),
+                  Pressable(
+                    onTap: () => context.push('/pair'),
+                    child: CustomPaint(
+                      painter: _DashedBorder(),
+                      child: SizedBox(
+                        height: 58,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.add_circle_rounded, color: AppColors.lavender),
+                            const SizedBox(width: 10),
+                            Text(devices.isEmpty ? 'Pair your mattress' : 'Pair a new mattress',
+                                style: AppText.body(14.5, color: AppColors.lavender, weight: FontWeight.w800)),
+                          ],
+                        ),
                       ),
                     ),
                   ),
+                ],
+
+                const SectionHeader('Notifications'),
+                GlassCard(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(children: isDoctor
+                      ? [
+                          toggle('guardian_alerts', Icons.shield_rounded, 'Patient alerts', 'When a patient\'s Guardian flags something', AppColors.coral),
+                          toggle('weekly_summary', Icons.calendar_month_rounded, 'Weekly patient digest', 'Every Sunday', AppColors.sky),
+                        ]
+                      : [
+                          toggle('guardian_alerts', Icons.shield_rounded, 'Guardian alerts', 'Unusual patterns during the night', AppColors.coral),
+                          toggle('morning_report', Icons.wb_twilight_rounded, 'Morning report', 'Your sleep summary when you wake', AppColors.amber),
+                          toggle('bedtime_reminder', Icons.alarm_rounded, 'Bedtime reminder', 'A gentle nudge to wind down', AppColors.lavender),
+                          toggle('weekly_summary', Icons.calendar_month_rounded, 'Weekly summary', 'Trends every Sunday', AppColors.sky),
+                        ]),
                 ),
-              ),
+
+                if (!isDoctor) ...[
+                  const SectionHeader('Privacy'),
+                  GlassCard(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(children: [
+                      toggle('share_doctor', Icons.medical_services_rounded, 'Share with my doctor', 'Doctor dashboard can view your reports', AppColors.teal),
+                      toggle('improve_models', Icons.science_rounded, 'Help improve NUVIA', 'Use anonymised data to train models', AppColors.sky),
+                      _SettingTile(
+                        icon: Icons.download_rounded,
+                        color: AppColors.mint,
+                        title: 'Download my data',
+                        subtitle: 'All sessions as a CSV archive',
+                        trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textLow),
+                        onTap: () => showNuviaSnack(context, 'Your data export is being prepared'),
+                      ),
+                    ]),
+                  ),
+                ],
+
+                const SectionHeader('Preferences'),
+                GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Language', style: AppText.label),
+                      const SizedBox(height: 10),
+                      SegmentedPill(
+                        options: const ['English', 'العربية'],
+                        index: lang,
+                        onChanged: (i) => ref.read(languageProvider.notifier).state = i,
+                      ),
+                      const SizedBox(height: 18),
+                      Text('Units', style: AppText.label),
+                      const SizedBox(height: 10),
+                      SegmentedPill(
+                        options: const ['Metric', 'Imperial'],
+                        index: metric ? 0 : 1,
+                        onChanged: (i) {
+                          if ((i == 0) != metric) ref.read(settingsProvider.notifier).toggle('metric_units');
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+
+                // ── Account actions, kept apart from everyday settings
+                const SizedBox(height: 28),
+                OutlineButtonX(
+                  label: 'Log out',
+                  icon: Icons.logout_rounded,
+                  color: AppColors.coral,
+                  onPressed: () {
+                    ref.read(authServiceProvider).logout();
+                    context.go('/login');
+                  },
+                ),
+                const SizedBox(height: 6),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () => _confirmDelete(context, ref),
+                    icon: const Icon(Icons.delete_forever_rounded, size: 18, color: AppColors.textLow),
+                    label: Text(
+                      isDoctor ? 'Delete doctor account' : 'Delete account',
+                      style: AppText.body(13, color: AppColors.textLow, weight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Center(child: Text('NUVIA 0.6.0 · Not a medical device', style: AppText.body(12, color: AppColors.textLow))),
               ],
-              const SectionHeader('Notifications'),
-              GlassCard(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Column(children: isDoctor
-                    ? [
-                        toggle('guardian_alerts', Icons.shield_rounded, 'Patient alerts', 'When a patient\'s Guardian flags something', AppColors.coral),
-                        toggle('weekly_summary', Icons.calendar_month_rounded, 'Weekly patient digest', 'Every Sunday', AppColors.sky),
-                      ]
-                    : [
-                  toggle('guardian_alerts', Icons.shield_rounded, 'Guardian alerts', 'Unusual patterns during the night', AppColors.coral),
-                  toggle('morning_report', Icons.wb_twilight_rounded, 'Morning report', 'Your sleep summary when you wake', AppColors.amber),
-                  toggle('bedtime_reminder', Icons.alarm_rounded, 'Bedtime reminder', 'A gentle nudge to wind down', AppColors.lavender),
-                  toggle('weekly_summary', Icons.calendar_month_rounded, 'Weekly summary', 'Trends every Sunday', AppColors.sky),
-                ]),
-              ),
-              const SectionHeader('Privacy & security'),
-              GlassCard(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Column(children: [
-                  if (!isDoctor) ...[
-                  toggle('share_doctor', Icons.medical_services_rounded, 'Share with my doctor', 'Doctor dashboard can view your reports', AppColors.teal),
-                  toggle('improve_models', Icons.science_rounded, 'Help improve NUVIA', 'Use anonymised data to train models', AppColors.sky),
-                  ],
-                  toggle('biometric_lock', Icons.fingerprint_rounded, 'Biometric app lock', 'Face / fingerprint to open NUVIA', AppColors.lavender),
-                  if (!isDoctor)
-                  _SettingTile(
-                    icon: Icons.download_rounded,
-                    color: AppColors.mint,
-                    title: 'Download my data',
-                    subtitle: 'All sessions as a CSV archive',
-                    trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textLow),
-                    onTap: () => showNuviaSnack(context, 'Your data export is being prepared'),
-                  ),
-                  _SettingTile(
-                    icon: Icons.delete_forever_rounded,
-                    color: AppColors.coral,
-                    title: 'Delete account',
-                    subtitle: isDoctor ? 'Permanently remove your doctor account' : 'Permanently remove your data',
-                    trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textLow),
-                    onTap: () => _confirmDelete(context, ref),
-                  ),
-                ]),
-              ),
-              const SectionHeader('Preferences'),
-              GlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Language', style: AppText.label),
-                    const SizedBox(height: 10),
-                    SegmentedPill(
-                      options: const ['English', 'العربية'],
-                      index: lang,
-                      onChanged: (i) => ref.read(languageProvider.notifier).state = i,
-                    ),
-                    const SizedBox(height: 18),
-                    Text('Units', style: AppText.label),
-                    const SizedBox(height: 10),
-                    SegmentedPill(
-                      options: const ['Metric', 'Imperial'],
-                      index: metric ? 0 : 1,
-                      onChanged: (i) {
-                        if ((i == 0) != metric) ref.read(settingsProvider.notifier).toggle('metric_units');
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 26),
-              OutlineButtonX(
-                label: 'Log out',
-                icon: Icons.logout_rounded,
-                color: AppColors.coral,
-                onPressed: () {
-                  ref.read(authServiceProvider).logout();
-                  context.go('/login');
-                },
-              ),
-              const SizedBox(height: 18),
-              Center(child: Text('NUVIA 0.6.0 · Not a medical device', style: AppText.body(12, color: AppColors.textLow))),
-            ],
+            ),
           ),
         ),
       ),
-    ),
     );
+  }
+
+  /// "+20101234567" -> "+20 101234567" for display.
+  static String _prettyPhone(String stored, String nationality) {
+    final code = dialCodeFor(nationality);
+    if (code == null) return stored;
+    return '$code ${localPhone(stored, nationality)}';
   }
 
   void _editProfile(BuildContext context, WidgetRef ref, UserProfile user) {
@@ -479,60 +520,96 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-class _AvatarRing extends StatefulWidget {
-  const _AvatarRing({required this.initials});
+/// Initials in a soft gradient ring. Static: the old ring spun forever.
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.initials});
   final String initials;
 
   @override
-  State<_AvatarRing> createState() => _AvatarRingState();
+  Widget build(BuildContext context) {
+    return Container(
+      width: 76,
+      height: 76,
+      padding: const EdgeInsets.all(3),
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: SweepGradient(colors: [AppColors.violet, AppColors.teal, AppColors.lavender, AppColors.violet]),
+      ),
+      child: Container(
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.surfaceHi),
+        child: Text(initials, style: AppText.display(26, weight: FontWeight.w600)),
+      ),
+    );
+  }
 }
 
-class _AvatarRingState extends State<_AvatarRing> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+class _SmallButton extends StatelessWidget {
+  const _SmallButton({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 112,
-      height: 112,
-      child: Stack(
+    return Pressable(
+      onTap: onTap,
+      child: Container(
+        height: 42,
         alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          color: Colors.white.withValues(alpha: 0.08),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 17, color: AppColors.lavender),
+            const SizedBox(width: 8),
+            Text(label, style: AppText.body(14, color: AppColors.textHi, weight: FontWeight.w700)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One personal detail: icon, label on the left, value on the right.
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.icon, required this.label, required this.value, this.onTap});
+  final IconData icon;
+  final String label, value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
         children: [
-          RotationTransition(
-            turns: _c,
-            child: Container(
-              width: 112,
-              height: 112,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: SweepGradient(colors: [AppColors.violet, AppColors.teal, AppColors.moon, AppColors.violet]),
-              ),
+          Icon(icon, size: 19, color: AppColors.textLow),
+          const SizedBox(width: 12),
+          Text(label, style: AppText.body(14, color: AppColors.textMid)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textDirection: label == 'Phone' ? TextDirection.ltr : null,
+              style: AppText.body(14, color: AppColors.textHi, weight: FontWeight.w700),
             ),
           ),
-          Container(
-            width: 102,
-            height: 102,
-            decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.bg),
-          ),
-          Container(
-            width: 94,
-            height: 94,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(colors: [AppColors.surfaceHi, AppColors.violet.withValues(alpha: 0.5)]),
-            ),
-            child: Text(widget.initials, style: AppText.display(32, weight: FontWeight.w500)),
-          ),
+          if (onTap != null) ...[
+            const SizedBox(width: 6),
+            const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textLow),
+          ],
         ],
       ),
     );
+    return onTap == null ? row : Pressable(onTap: onTap, scale: 0.98, child: row);
   }
 }
 
@@ -572,16 +649,17 @@ class _DeviceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final status = device.online ? AppColors.mint : AppColors.coral;
     return GlassCard(
       onTap: onTap,
-      glow: AppColors.teal,
+      padding: const EdgeInsets.all(14),
       child: Row(
         children: [
           Container(
-            width: 54,
-            height: 54,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: AppColors.aurora),
-            child: const Icon(Icons.bed_rounded, color: Colors.white, size: 28),
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), gradient: AppColors.aurora),
+            child: const Icon(Icons.bed_rounded, color: Colors.white, size: 26),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -589,35 +667,52 @@ class _DeviceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(device.name, style: AppText.body(15, color: AppColors.textHi, weight: FontWeight.w800)),
-                const SizedBox(height: 3),
-                Text('${device.serial} · ${device.firmware}', style: AppText.body(12.5)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 4,
-                  runSpacing: 4,
+                const SizedBox(height: 2),
+                Text('${device.serial} · ${kSensors.length} sensors', style: AppText.body(12.5)),
+                const SizedBox(height: 8),
+                Row(
                   children: [
-                    for (final sn in kSensors)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: sn.color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(8)),
-                        child: Text(sn.name, style: AppText.body(9.5, color: sn.color, weight: FontWeight.w600)),
-                      ),
+                    Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: status)),
+                    const SizedBox(width: 6),
+                    Text(device.online ? 'Online' : 'Offline', style: AppText.body(12.5, color: status, weight: FontWeight.w700)),
+                    if (device.online) ...[
+                      const SizedBox(width: 10),
+                      _SignalBars(strength: device.signal),
+                    ],
                   ],
                 ),
-                const SizedBox(height: 6),
-                Row(children: [
-                  PulsingDot(color: device.online ? AppColors.mint : AppColors.coral, size: 6),
-                  Text(
-                    device.online ? 'Online · ${(device.signal * 100).round()}% signal' : 'Offline',
-                    style: AppText.body(12, color: device.online ? AppColors.mint : AppColors.coral, weight: FontWeight.w700),
-                  ),
-                ]),
               ],
             ),
           ),
-          const Icon(Icons.more_horiz_rounded, color: AppColors.textLow),
+          const Icon(Icons.chevron_right_rounded, color: AppColors.textLow),
         ],
       ),
+    );
+  }
+}
+
+/// Four little bars, filled by Wi-Fi signal strength (0–1).
+class _SignalBars extends StatelessWidget {
+  const _SignalBars({required this.strength});
+  final double strength;
+
+  @override
+  Widget build(BuildContext context) {
+    final lit = (strength * 4).ceil().clamp(1, 4);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (var i = 0; i < 4; i++)
+          Container(
+            width: 3.5,
+            height: 5.0 + i * 3,
+            margin: const EdgeInsets.only(right: 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(2),
+              color: i < lit ? AppColors.mint : Colors.white.withValues(alpha: 0.2),
+            ),
+          ),
+      ],
     );
   }
 }

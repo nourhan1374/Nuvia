@@ -14,6 +14,7 @@ dependencies:
   fl_chart: ^0.70.2          # charts
   google_fonts: ^6.2.1       # Sora + Manrope typography
   dio: ^5.7.0                # REST API client (Express.js backend)
+  flutter_tts: ^4.2.0        # reads bedtime stories aloud (on-device text-to-speech)
   cupertino_icons: ^1.0.8
 
   material_ui: any

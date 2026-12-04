@@ -32,7 +32,6 @@ class SettingsNotifier extends Notifier<Map<String, bool>> {
         'weekly_summary': false,
         'share_doctor': false,
         'improve_models': true,
-        'biometric_lock': false,
         'metric_units': true,
       };
 
