@@ -171,7 +171,7 @@ class _DoctorDashboardScreenState extends ConsumerState<DoctorDashboardScreen> {
               Container(
                 padding: EdgeInsets.fromLTRB(20, 12, 20, bottom + 12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0E1630).withValues(alpha: 0.92),
+                  color: AppColors.bgDeep.withValues(alpha: 0.92),
                   border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
                 ),
                 child: Row(
@@ -1194,10 +1194,8 @@ class _WeekStrip extends StatelessWidget {
 
 void _showInviteSheet(BuildContext context) {
   const code = 'NUV-4821-DR';
-  showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: AppColors.bgTop,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+  showNuviaSheet<void>(
+    context,
     builder: (sheet) => SafeArea(
       top: false,
       child: Padding(

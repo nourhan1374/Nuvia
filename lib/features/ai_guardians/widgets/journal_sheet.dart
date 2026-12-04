@@ -10,6 +10,7 @@ import '../../../core/widgets/glass_card.dart';
 
 Future<void> showJournalSheet(BuildContext context) => showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true, // above the tab bar
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const _JournalSheet(),

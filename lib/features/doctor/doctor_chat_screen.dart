@@ -227,7 +227,7 @@ class _DoctorChatScreenState extends ConsumerState<DoctorChatScreen> {
               Container(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0E1630).withValues(alpha: 0.92),
+                  color: AppColors.bgDeep.withValues(alpha: 0.92),
                   border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
                 ),
                 child: Row(
@@ -304,10 +304,8 @@ class _DoctorChatScreenState extends ConsumerState<DoctorChatScreen> {
   void _showAttach(DoctorPatient p) {
     final first = p.name.split(' ').first;
     final plan = ref.read(carePlanProvider)[p.id] ?? const <CareTask>[];
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.bgTop,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    showNuviaSheet<void>(
+      context,
       builder: (sheet) => SafeArea(
         top: false,
         child: Padding(

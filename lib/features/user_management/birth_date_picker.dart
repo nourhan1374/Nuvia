@@ -21,10 +21,8 @@ Future<DateTime?> showBirthDatePicker(BuildContext context, {DateTime? selected}
   var initial = selected ?? DateTime(now.year - 25, now.month, now.day);
   if (initial.isBefore(first)) initial = first;
   if (initial.isAfter(last)) initial = last;
-  return showModalBottomSheet<DateTime>(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
+  return showNuviaSheet<DateTime>(
+    context,
     builder: (_) => _BirthDateSheet(initial: initial, first: first, last: last),
   );
 }
@@ -121,15 +119,9 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
   @override
   Widget build(BuildContext context) {
     final years = _years;
-    final bottom = MediaQuery.paddingOf(context).bottom;
     final preview = DateTime(_year, _month, _day.clamp(1, _daysIn(_year, _month)));
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, bottom + 20),
-      decoration: BoxDecoration(
-        color: const Color(0xFF111A33),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -1353,11 +1353,8 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
   }
 
   Future<void> _addNote(DoctorPatient p) async {
-    final result = await showModalBottomSheet<(String, String)>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.bgTop,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    final result = await showNuviaSheet<(String, String)>(
+      context,
       builder: (_) => const _PdTextSheet(
         title: 'New clinical note',
         hint: 'What did you observe or decide?',
@@ -1372,11 +1369,8 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
   }
 
   Future<void> _addTask(DoctorPatient p) async {
-    final result = await showModalBottomSheet<(String, String)>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.bgTop,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    final result = await showNuviaSheet<(String, String)>(
+      context,
       builder: (_) => const _PdTextSheet(title: 'New care-plan task', hint: 'For example: repeat blood test'),
     );
     if (result == null || !mounted) return;
@@ -1412,10 +1406,8 @@ class _PatientDashboardScreenState extends ConsumerState<PatientDashboardScreen>
   }
 
   void _showExport(DoctorPatient p) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.bgTop,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    showNuviaSheet<void>(
+      context,
       builder: (sheet) => SafeArea(
         top: false,
         child: Padding(

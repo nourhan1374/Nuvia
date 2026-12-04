@@ -518,3 +518,59 @@ void showNuviaSnack(BuildContext context, String text, {IconData icon = Icons.ch
       ]),
     ));
 }
+
+/// Opens a bottom sheet in NUVIA's one sheet style: a floating rounded card
+/// on the card blue, above the bottom navigation bar. [builder] supplies the
+/// content with its own padding; [NuviaSheet] draws the card around it.
+Future<T?> showNuviaSheet<T>(BuildContext context, {required WidgetBuilder builder}) =>
+    showModalBottomSheet<T>(
+      context: context,
+      useRootNavigator: true, // otherwise the tab bar covers the bottom of the sheet
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (c) => NuviaSheet(child: builder(c)),
+    );
+
+/// The card every bottom sheet sits in. Lifts above the keyboard.
+class NuviaSheet extends StatelessWidget {
+  const NuviaSheet({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return Padding(
+      padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+      child: Container(
+        margin: const EdgeInsets.all(10),
+        constraints: BoxConstraints(maxHeight: (mq.size.height - mq.viewInsets.bottom) * 0.9),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        // The keyboard space is handled here, so the content doesn't add it again.
+        child: MediaQuery.removeViewInsets(
+          context: context,
+          removeBottom: true,
+          child: SafeArea(top: false, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// The small grab bar at the top of a sheet.
+class SheetHandle extends StatelessWidget {
+  const SheetHandle({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Container(
+          width: 40,
+          height: 4,
+          decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)),
+        ),
+      );
+}

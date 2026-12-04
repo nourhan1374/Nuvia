@@ -247,11 +247,8 @@ class DoctorProfileScreen extends ConsumerWidget {
   }
 
   void _edit(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.bgTop,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    showNuviaSheet<void>(
+      context,
       builder: (_) => const _DoctorEditSheet(),
     );
   }
