@@ -165,6 +165,7 @@ class _AccessPicker extends StatelessWidget {
 
 Future<void> _showInviteSheet(BuildContext context, SleepMode mode) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true, // above the tab bar
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -259,6 +260,7 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
 
 Future<void> _showContactSheet(BuildContext context, SleepMode mode, CareContact contact) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true, // above the tab bar
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
