@@ -118,10 +118,15 @@ class _TypewriterTextState extends State<TypewriterText> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(widget.charDelay, (t) {
+    // Two letters per tick at half the rate: the same typing speed with half
+    // the redraws (on the web each redraw repaints the whole screen).
+    _timer = Timer.periodic(widget.charDelay * 2, (t) {
       if (!mounted) return;
-      setState(() => _shown++);
-      if (_shown >= widget.text.length) t.cancel();
+      setState(() => _shown += 2);
+      if (_shown >= widget.text.length) {
+        t.cancel();
+        _blink?.cancel(); // finished: the cursor goes away instead of blinking forever
+      }
     });
     _blink = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (mounted) setState(() => _cursor = !_cursor);
@@ -143,8 +148,8 @@ class _TypewriterTextState extends State<TypewriterText> {
       TextSpan(
         children: [
           TextSpan(text: widget.text.substring(0, _shown.clamp(0, widget.text.length))),
-          if (!done || _cursor)
-            TextSpan(text: '▍', style: style.copyWith(color: AppColors.teal.withValues(alpha: done ? 0.6 : 1))),
+          if (!done)
+            TextSpan(text: '▍', style: style.copyWith(color: AppColors.teal.withValues(alpha: _cursor ? 1 : 0.4))),
         ],
       ),
       style: style,

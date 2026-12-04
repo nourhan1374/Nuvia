@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/scheduler.dart';
+import 'motion.dart';
 
 import '../theme/app_colors.dart';
 
@@ -39,25 +39,33 @@ class _SceneClock extends ChangeNotifier {
   }
 }
 
-class _MattressSceneState extends State<MattressScene> with SingleTickerProviderStateMixin {
+class _MattressSceneState extends State<MattressScene> {
   final _clock = _SceneClock();
-  late final Ticker _ticker;
-  Duration _last = Duration.zero;
+  bool _running = false;
+  double? _last;
 
   @override
-  void initState() {
-    super.initState();
-    _ticker = createTicker((e) {
-      final dt = ((e - _last).inMicroseconds / 1e6).clamp(0.0, 0.1).toDouble();
-      _last = e;
-      _clock.advance(dt, widget.active ? widget.breathsPerMin : 8, widget.active ? widget.heartRate : 50);
-    })
-      ..start();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Breathing and heartbeat follow the shared 20 fps clock; the scene stands
+    // still with "reduce motion" on or while the screen is hidden.
+    final on = ambientMotionAllowed(context);
+    if (on == _running) return;
+    _running = on;
+    _last = null;
+    on ? AmbientClock.instance.subscribe(_onClock) : AmbientClock.instance.unsubscribe(_onClock);
+  }
+
+  void _onClock() {
+    final now = AmbientClock.instance.seconds;
+    final dt = _last == null ? 0.0 : (now - _last!).clamp(0.0, 0.1).toDouble();
+    _last = now;
+    _clock.advance(dt, widget.active ? widget.breathsPerMin : 8, widget.active ? widget.heartRate : 50);
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    if (_running) AmbientClock.instance.unsubscribe(_onClock);
     _clock.dispose();
     super.dispose();
   }
