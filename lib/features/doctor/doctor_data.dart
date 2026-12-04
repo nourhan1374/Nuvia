@@ -411,18 +411,21 @@ class DoctorPatient {
 
   // ── Windows
 
-  /// Nights recorded in the last [days] calendar days, newest first.
-  List<PatientNight> withinDays(int days) {
-    final cutoff = dayAgo(days);
-    return nights.where((n) => n.date.isAfter(cutoff)).toList();
-  }
+  // Nights never change during a session, so everything derived from them is
+  // worked out once and kept. Screens read these many times per frame.
+  final _windows = <int, List<PatientNight>>{};
+
+  /// Nights recorded in the last [days] calendar days, newest first (read-only).
+  List<PatientNight> withinDays(int days) => _windows.putIfAbsent(days, () {
+        final cutoff = dayAgo(days);
+        return List.unmodifiable(nights.where((n) => n.date.isAfter(cutoff)));
+      });
 
   List<PatientNight> get thisWeek => withinDays(7);
 
-  List<PatientNight> get lastWeek {
-    final split = dayAgo(7);
-    return withinDays(14).where((n) => !n.date.isAfter(split)).toList();
-  }
+  late final List<PatientNight> lastWeek = List.unmodifiable(
+    withinDays(14).where((n) => !n.date.isAfter(dayAgo(7))),
+  );
 
   static double avgOf(List<PatientNight> list, num Function(PatientNight) f) =>
       list.isEmpty ? 0 : list.map(f).fold<double>(0, (a, b) => a + b) / list.length;
@@ -473,7 +476,9 @@ class DoctorPatient {
       withinDays(days).fold<double>(0, (a, n) => a + math.max(0.0, goalHours - n.hours));
 
   /// How nightly measures move together over the last 30 nights, strongest first.
-  List<Correlation> get correlations {
+  late final List<Correlation> correlations = _correlations();
+
+  List<Correlation> _correlations() {
     final ns = withinDays(30);
     if (ns.length < 6) return const [];
     List<double> v(num Function(PatientNight) f) => [for (final n in ns) f(n).toDouble()];
@@ -541,10 +546,12 @@ class DoctorPatient {
   // ── Alerts, risk and findings
 
   /// Alerts generated from the last 7 nights with the standard thresholds.
-  List<DoctorAlert> get alerts => alertsWith(const AlertThresholds());
+  late final List<DoctorAlert> alerts = List.unmodifiable(_alertsWith(const AlertThresholds()));
 
   /// Alerts generated from the last 7 nights with custom thresholds.
-  List<DoctorAlert> alertsWith(AlertThresholds t) {
+  List<DoctorAlert> alertsWith(AlertThresholds t) => t.isDefault ? alerts : _alertsWith(t);
+
+  List<DoctorAlert> _alertsWith(AlertThresholds t) {
     if (!consented) return const [];
     final out = <DoctorAlert>[];
     void add(PatientNight n, String key, AlertLevel level, IconData icon, String title, String detail) {
@@ -600,7 +607,9 @@ class DoctorPatient {
 
   /// 0–100. Combines last week's sleep score, breathing disturbances, alerts,
   /// a falling trend and missing nights.
-  int get riskScore {
+  late final int riskScore = _riskScore();
+
+  int _riskScore() {
     if (!consented || nights.isEmpty) return 0;
     final week = thisWeek.isEmpty ? nights.take(7).toList() : thisWeek;
     var r = (100 - avgOf(week, (n) => n.score)) * 0.6;
@@ -626,7 +635,9 @@ class DoctorPatient {
   }
 
   /// Plain-language summary generated from the last 14 nights.
-  List<ClinicalFinding> get findings {
+  late final List<ClinicalFinding> findings = _findings();
+
+  List<ClinicalFinding> _findings() {
     if (!consented || nights.isEmpty) return const [];
     final out = <ClinicalFinding>[];
     final w = withinDays(14);
