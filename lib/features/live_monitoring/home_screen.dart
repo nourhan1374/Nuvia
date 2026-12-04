@@ -64,7 +64,7 @@ class _Dashboard extends StatelessWidget {
             delay: stagger(4),
             child: SectionHeader('Live sensors', action: 'See all', onAction: () => context.go('/live')),
           ),
-          FadeSlideIn(delay: stagger(5), child: const _SensorGrid()),
+          FadeSlideIn(delay: stagger(5), child: const _SensorList()),
           FadeSlideIn(delay: stagger(6), child: const SectionHeader('Tonight so far')),
           FadeSlideIn(delay: stagger(7), child: const _TonightRow()),
           const SizedBox(height: 18),
@@ -270,36 +270,44 @@ class _ScheduleToggles extends ConsumerWidget {
     final s = ref.watch(scheduleProvider);
     final bedOn = ref.watch(bedtimeReminderOnProvider);
     final alarmOn = ref.watch(alarmOnProvider);
-    return Row(
-      children: [
-        Expanded(
-          child: _ToggleCard(
-            icon: Icons.bedtime_rounded,
-            title: 'Bed time',
-            time: tod(s.bedtime),
-            value: bedOn,
-            color: AppColors.lilac,
-            onChanged: (v) => ref.read(bedtimeReminderOnProvider.notifier).state = v,
-          ),
+    // Bedtime and alarm side by side in one card.
+    return GlassCard(
+      padding: EdgeInsets.zero,
+      radius: 20,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _ToggleHalf(
+                icon: Icons.bedtime_rounded,
+                title: 'Bedtime',
+                time: tod(s.bedtime),
+                value: bedOn,
+                color: AppColors.lilac,
+                onChanged: (v) => ref.read(bedtimeReminderOnProvider.notifier).state = v,
+              ),
+            ),
+            Container(width: 1, color: Colors.white.withValues(alpha: 0.10)),
+            Expanded(
+              child: _ToggleHalf(
+                icon: Icons.alarm_rounded,
+                title: 'Alarm',
+                time: tod(s.wake),
+                value: alarmOn,
+                color: AppColors.amber,
+                onChanged: (v) => ref.read(alarmOnProvider.notifier).state = v,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _ToggleCard(
-            icon: Icons.alarm_rounded,
-            title: 'Alarm',
-            time: tod(s.wake),
-            value: alarmOn,
-            color: AppColors.amber,
-            onChanged: (v) => ref.read(alarmOnProvider.notifier).state = v,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
 
-class _ToggleCard extends StatelessWidget {
-  const _ToggleCard({
+class _ToggleHalf extends StatelessWidget {
+  const _ToggleHalf({
     required this.icon,
     required this.title,
     required this.time,
@@ -318,22 +326,29 @@ class _ToggleCard extends StatelessWidget {
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 300),
       opacity: value ? 1 : 0.65,
-      child: GlassCard(
-        padding: const EdgeInsets.fromLTRB(14, 14, 8, 12),
-        radius: 22,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+        child: Row(
           children: [
-            Row(
-              children: [
-                IconBubble(icon, color: color, size: 36),
-                const Spacer(),
-                Transform.scale(scale: 0.85, child: Switch(value: value, onChanged: onChanged)),
-              ],
+            Icon(icon, color: color, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: AppText.body(12.5)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(time, style: AppText.display(19)),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
-            Text(title, style: AppText.body(12.5)),
-            Text(time, style: AppText.display(22)),
+            Transform.scale(
+              scale: 0.75,
+              child: Switch(value: value, onChanged: onChanged),
+            ),
           ],
         ),
       ),
@@ -341,98 +356,112 @@ class _ToggleCard extends StatelessWidget {
   }
 }
 
-class _SensorGrid extends ConsumerWidget {
-  const _SensorGrid();
+class _SensorList extends ConsumerWidget {
+  const _SensorList();
+
+  // Short, friendly names for the list (same order as kSensors).
+  static const _names = ['Heart & breathing', 'Body pressure', 'Sound', 'Room', 'Air quality'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final window = _window(ref);
     if (window.isEmpty) return const SizedBox.shrink();
     final r = window.last;
-    final tiles = [
+    final rows = [
       (window.map((e) => e.heartRate).toList(), '${r.heartRate.round()}', 'bpm', 'Heart rate'),
       (window.map((e) => e.bodyPressure).toList(), r.bodyPressure.toStringAsFixed(1), 'mmHg', r.occupied ? 'In bed' : 'Empty'),
       (window.map((e) => e.soundDb).toList(), '${r.soundDb.round()}', 'dB', r.snoringNow ? 'Snoring' : 'Quiet'),
-      (window.map((e) => e.temperature).toList(), r.temperature.toStringAsFixed(1), '°C', '${r.humidity.round()}% RH'),
-      (window.map((e) => e.tvoc.toDouble()).toList(), '${r.tvoc}', 'ppb', 'TVOC · ${r.airLabel}'),
+      (window.map((e) => e.temperature).toList(), r.temperature.toStringAsFixed(1), '°C', '${r.humidity.round()}% humidity'),
+      (window.map((e) => e.tvoc.toDouble()).toList(), '${r.tvoc}', 'ppb', r.airLabel),
     ];
     void open(int i) {
       ref.read(selectedSensorProvider.notifier).state = i;
       context.go('/live');
     }
 
-    Widget tile(int i) => _SensorTile(
-          info: kSensors[i],
-          values: tiles[i].$1,
-          value: tiles[i].$2,
-          unit: tiles[i].$3,
-          caption: tiles[i].$4,
-          onTap: () => open(i),
-        );
-
-    return Column(
-      children: [
-        Row(children: [Expanded(child: tile(0)), const SizedBox(width: 12), Expanded(child: tile(1))]),
-        const SizedBox(height: 12),
-        Row(children: [Expanded(child: tile(2)), const SizedBox(width: 12), Expanded(child: tile(3))]),
-        const SizedBox(height: 12),
-        tile(4),
-      ],
+    return GlassCard(
+      padding: EdgeInsets.zero,
+      radius: 20,
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Container(height: 1, color: Colors.white.withValues(alpha: 0.10)),
+            _SensorRow(
+              name: _names[i],
+              color: kSensors[i].color,
+              values: rows[i].$1,
+              value: rows[i].$2,
+              unit: rows[i].$3,
+              caption: rows[i].$4,
+              onTap: () => open(i),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
-class _SensorTile extends StatelessWidget {
-  const _SensorTile({
-    required this.info,
+class _SensorRow extends StatelessWidget {
+  const _SensorRow({
+    required this.name,
+    required this.color,
     required this.values,
     required this.value,
     required this.unit,
     required this.caption,
     required this.onTap,
   });
-  final SensorInfo info;
+  final String name;
+  final Color color;
   final List<double> values;
   final String value, unit, caption;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(14),
-      radius: 22,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Semantics(
+      button: true,
+      label: '$name, $value $unit, $caption. Open live view',
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        scale: 0.98,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
             children: [
-              IconBubble(info.icon, color: info.color, size: 32),
-              const SizedBox(width: 8),
+              Container(width: 9, height: 9, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text(info.name, overflow: TextOverflow.ellipsis, style: AppText.body(12, color: Colors.white, weight: FontWeight.w600)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, overflow: TextOverflow.ellipsis, style: AppText.body(14.5, color: AppColors.textHi, weight: FontWeight.w600)),
+                    Text(caption, overflow: TextOverflow.ellipsis, style: AppText.body(12.5)),
+                  ],
+                ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.textLow, size: 18),
+              const SizedBox(width: 8),
+              SizedBox(width: 50, child: Sparkline(values: values, color: color, height: 22)),
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 72),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(value, style: AppText.display(18)),
+                    const SizedBox(width: 3),
+                    Text(unit, style: AppText.body(12, weight: FontWeight.w500)),
+                  ],
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
-                child: Text(value, key: ValueKey(value), style: AppText.display(22)),
-              ),
-              const SizedBox(width: 3),
-              Text(unit, style: AppText.body(11, color: AppColors.textMid)),
-            ],
-          ),
-          Text(caption, style: AppText.body(11, color: info.color, weight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          Sparkline(values: values, color: info.color),
-        ],
+        ),
       ),
     );
   }

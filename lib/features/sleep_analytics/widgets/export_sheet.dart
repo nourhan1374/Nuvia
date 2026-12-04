@@ -1,12 +1,17 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/providers.dart';
+import '../../../core/export/file_download.dart';
+import '../../../core/export/sleep_csv.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/glass_card.dart';
 
-/// Export / share sheet. Generation is simulated — plug in the `pdf` and
-/// `share_plus` packages for real files.
+/// Export / share sheet. "CSV data" makes a real file from the recorded
+/// nights (a download on web). The other formats are still simulated — plug in
+/// the `pdf` and `share_plus` packages for real files.
 Future<void> showExportSheet(BuildContext context) => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -14,18 +19,23 @@ Future<void> showExportSheet(BuildContext context) => showModalBottomSheet<void>
       builder: (_) => const _ExportSheet(),
     );
 
-class _ExportSheet extends StatefulWidget {
+class _ExportSheet extends ConsumerStatefulWidget {
   const _ExportSheet();
 
   @override
-  State<_ExportSheet> createState() => _ExportSheetState();
+  ConsumerState<_ExportSheet> createState() => _ExportSheetState();
 }
 
-class _ExportSheetState extends State<_ExportSheet> {
+class _ExportSheetState extends ConsumerState<_ExportSheet> {
   int _format = 0;
   int _range = 1;
   bool _loading = false;
   bool _done = false;
+  String? _savedNote; // where the CSV went, shown on the success screen
+
+  static const _csvFormat = 1;
+  static const _rangeNights = [1, 7, 30];
+  static const _rangeFile = ['last-night', '7-days', '30-days'];
 
   static const _formats = [
     (Icons.picture_as_pdf_rounded, 'PDF report', 'Charts and summary', AppColors.coral),
@@ -36,11 +46,21 @@ class _ExportSheetState extends State<_ExportSheet> {
 
   Future<void> _generate() async {
     setState(() => _loading = true);
-    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    String? note;
+    if (_format == _csvFormat) {
+      final all = ref.read(historyProvider); // index 0 = last night
+      final nights = all.take(_rangeNights[_range]).toList();
+      final name = 'nuvia-sleep-${_rangeFile[_range]}-${SleepCsv.today()}.csv';
+      final saved = await saveTextFile(name, SleepCsv.raw(nights));
+      note = saved ? 'Saved to your Downloads as $name' : 'CSV copied to the clipboard. Paste it into a spreadsheet.';
+    } else {
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+    }
     if (!mounted) return;
     setState(() {
       _loading = false;
       _done = true;
+      _savedNote = note;
     });
   }
 
@@ -147,6 +167,10 @@ class _ExportSheetState extends State<_ExportSheet> {
           '${_formats[_format].$2} · ${const ['Last night', 'Last 7 days', 'Last 30 days'][_range]}',
           style: AppText.body(14),
         ),
+        if (_savedNote != null) ...[
+          const SizedBox(height: 8),
+          Text(_savedNote!, textAlign: TextAlign.center, style: AppText.body(13, color: AppColors.textMid)),
+        ],
         const SizedBox(height: 22),
         GradientButton(label: 'Done', onPressed: () => Navigator.pop(context)),
       ],

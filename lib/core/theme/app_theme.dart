@@ -10,7 +10,7 @@ class AppTheme {
   static ThemeData get dark {
     final base = ThemeData(brightness: Brightness.dark, useMaterial3: true);
     final text = base.textTheme.apply(
-      fontFamily: GoogleFonts.poppins().fontFamily,
+      fontFamily: GoogleFonts.manrope().fontFamily,
       bodyColor: AppColors.textHi,
       displayColor: AppColors.textHi,
     );
@@ -50,7 +50,7 @@ class AppTheme {
   }
 }
 
-/// Typography: Poppins everywhere, like the reference design.
+/// Typography: Sora for headings and readings, Manrope for everything else.
 class AppText {
   AppText._();
 
@@ -61,7 +61,7 @@ class AppText {
     double? spacing,
     double? height,
   }) =>
-      GoogleFonts.poppins(fontSize: size, fontWeight: weight, color: color, letterSpacing: spacing, height: height);
+      GoogleFonts.sora(fontSize: size, fontWeight: weight, color: color, letterSpacing: spacing, height: height);
 
   static TextStyle body(
     double size, {
@@ -70,8 +70,8 @@ class AppText {
     double? height,
     double? spacing,
   }) =>
-      GoogleFonts.poppins(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: spacing);
+      GoogleFonts.manrope(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: spacing);
 
   static TextStyle get label => body(11, weight: FontWeight.w600, color: AppColors.textLow, spacing: 1.1);
-  static TextStyle get button => display(15, weight: FontWeight.w600, color: Colors.white, spacing: 0.2);
+  static TextStyle get button => body(15.5, weight: FontWeight.w700, color: Colors.white, spacing: 0.2);
 }

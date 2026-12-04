@@ -16,6 +16,7 @@ dependencies:
   dio: ^5.7.0                # REST API client (Express.js backend)
   flutter_tts: ^4.2.0        # reads bedtime stories aloud (on-device text-to-speech)
   shared_preferences: ^2.3.0 # small on-device settings (e.g. onboarding already seen)
+  web: ^1.1.0                # browser download for CSV export (already used by Flutter web)
   cupertino_icons: ^1.0.8
 
   material_ui: any

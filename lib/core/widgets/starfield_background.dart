@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../theme/app_colors.dart';
 
-/// The royal-blue night sky used behind every screen: stars, four-point
-/// sparkles and soft clouds along the bottom. It is drawn once and stays still.
+/// The royal-blue night sky used behind every screen: still stars and
+/// four-point sparkles, with two layers of soft clouds drifting slowly along
+/// the bottom. The clouds stop when the phone's "reduce motion" setting is on.
 class StarfieldBackground extends StatefulWidget {
   const StarfieldBackground({
     super.key,
@@ -27,16 +29,19 @@ class StarfieldBackground extends StatefulWidget {
 }
 
 class _Star {
-  _Star(this.x, this.y, this.r, this.phase, this.speed, this.sparkle);
-  final double x, y, r, phase;
-  final int speed;
+  _Star(this.x, this.y, this.r, this.glow, this.sparkle);
+  final double x, y, r;
+  final double glow; // fixed brightness, 0.3..1
   final bool sparkle;
 }
 
-class _StarfieldBackgroundState extends State<StarfieldBackground> {
-  // A still sky: stars and clouds are drawn once and never move. (0.3 is a
-  // moment in the old 40 s loop with no shooting star on screen.)
-  final _progress = ValueNotifier<double>(0.3);
+class _StarfieldBackgroundState extends State<StarfieldBackground> with SingleTickerProviderStateMixin {
+  static const _loopMs = 40000; // one full drift of the clouds
+  static const _frameMs = 50; // clouds move slowly, so 20 frames a second is plenty
+
+  final _progress = ValueNotifier<double>(0); // 0..1 through the cloud loop
+  late final Ticker _ticker = createTicker(_onTick); // muted by Flutter when hidden or in background
+  int _lastPaintMs = -_frameMs;
   late final List<_Star> _stars;
 
   @override
@@ -49,15 +54,35 @@ class _StarfieldBackgroundState extends State<StarfieldBackground> {
         rnd.nextDouble(),
         rnd.nextDouble() * 0.8,
         rnd.nextDouble() * 1.2 + 0.4,
-        rnd.nextDouble() * math.pi * 2,
-        rnd.nextInt(5) + 2,
+        0.3 + 0.7 * rnd.nextDouble(),
         i % 11 == 0,
       ),
     );
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final animate = widget.showClouds && !reduceMotion;
+    if (!animate) {
+      if (_ticker.isActive) _ticker.stop();
+    } else if (!_ticker.isActive) {
+      _lastPaintMs = -_frameMs;
+      _ticker.start();
+    }
+  }
+
+  void _onTick(Duration elapsed) {
+    final ms = elapsed.inMilliseconds;
+    if (ms - _lastPaintMs < _frameMs) return;
+    _lastPaintMs = ms;
+    _progress.value = (ms % _loopMs) / _loopMs;
+  }
+
+  @override
   void dispose() {
+    _ticker.dispose();
     _progress.dispose();
     super.dispose();
   }
@@ -68,31 +93,26 @@ class _StarfieldBackgroundState extends State<StarfieldBackground> {
       fit: StackFit.expand,
       children: [
         const DecoratedBox(decoration: BoxDecoration(gradient: AppColors.night)),
-        RepaintBoundary(
-          child: CustomPaint(
-            painter: _SkyPainter(_progress, _stars, widget.intensity, widget.showClouds, widget.cloudHeight),
+        // Stars are painted once; only the cloud layer repaints.
+        RepaintBoundary(child: CustomPaint(painter: _StarsPainter(_stars, widget.intensity))),
+        if (widget.showClouds)
+          RepaintBoundary(
+            child: CustomPaint(painter: _CloudsPainter(_progress, widget.intensity, widget.cloudHeight)),
           ),
-        ),
         widget.child,
       ],
     );
   }
 }
 
-class _SkyPainter extends CustomPainter {
-  _SkyPainter(this.anim, this.stars, this.intensity, this.clouds, this.cloudHeight) : super(repaint: anim);
+class _StarsPainter extends CustomPainter {
+  _StarsPainter(this.stars, this.intensity);
 
-  final ValueNotifier<double> anim;
   final List<_Star> stars;
   final double intensity;
-  final bool clouds;
-  final double cloudHeight;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final v = anim.value;
-    final t = v * math.pi * 2;
-
     // Soft light bloom in the middle of the sky.
     final bloomC = Offset(size.width * 0.7, size.height * 0.45);
     canvas.drawRect(
@@ -104,45 +124,15 @@ class _SkyPainter extends CustomPainter {
         ]).createShader(Rect.fromCircle(center: bloomC, radius: size.width * 0.9)),
     );
 
-    // Stars
     final star = Paint();
     for (final s in stars) {
-      final tw = 0.3 + 0.7 * (0.5 + 0.5 * math.sin(t * s.speed * 4 + s.phase));
       final p = Offset(s.x * size.width, s.y * size.height);
-      star.color = Colors.white.withValues(alpha: tw * 0.9 * intensity);
+      star.color = Colors.white.withValues(alpha: s.glow * 0.9 * intensity);
       if (s.sparkle) {
-        _sparkle(canvas, p, 3.5 + 2.5 * tw, star);
+        _sparkle(canvas, p, 3.5 + 2.5 * s.glow, star);
       } else {
         canvas.drawCircle(p, s.r, star);
       }
-    }
-
-    // Shooting star roughly every 13 s
-    final p = (v * 3) % 1;
-    if (p < 0.05) {
-      final k = Curves.easeOut.transform(p / 0.05);
-      final start = Offset(size.width * 0.95, size.height * 0.12);
-      final dir = Offset(-size.width * 0.5, size.height * 0.18);
-      final head = start + dir * k;
-      final tail = head - dir * 0.3;
-      canvas.drawLine(
-        tail,
-        head,
-        Paint()
-          ..strokeWidth = 2
-          ..strokeCap = StrokeCap.round
-          ..shader = LinearGradient(colors: [
-            Colors.white.withValues(alpha: 0),
-            Colors.white.withValues(alpha: 0.95 * (1 - k)),
-          ]).createShader(Rect.fromPoints(tail, head)),
-      );
-    }
-
-    // Clouds along the bottom (two parallax layers)
-    if (clouds) {
-      final top = size.height * (1 - cloudHeight);
-      paintCloudBank(canvas, size, top, v, 0.10 * intensity, 1, 1.0);
-      paintCloudBank(canvas, size, top + size.height * cloudHeight * 0.35, v, 0.20 * intensity, -2, 1.25);
     }
   }
 
@@ -158,7 +148,26 @@ class _SkyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SkyPainter old) => false;
+  bool shouldRepaint(covariant _StarsPainter old) => old.stars != stars || old.intensity != intensity;
+}
+
+class _CloudsPainter extends CustomPainter {
+  _CloudsPainter(this.anim, this.intensity, this.cloudHeight) : super(repaint: anim);
+
+  final ValueNotifier<double> anim;
+  final double intensity;
+  final double cloudHeight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final v = anim.value;
+    final top = size.height * (1 - cloudHeight);
+    paintCloudBank(canvas, size, top, v, 0.10 * intensity, 1, 1.0);
+    paintCloudBank(canvas, size, top + size.height * cloudHeight * 0.35, v, 0.20 * intensity, -2, 1.25);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CloudsPainter old) => old.intensity != intensity || old.cloudHeight != cloudHeight;
 }
 
 /// Draws a seamless, horizontally drifting row of puffy clouds.

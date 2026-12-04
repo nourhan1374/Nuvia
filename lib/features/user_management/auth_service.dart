@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/api/providers.dart';
 import '../../core/models/user_profile.dart';
@@ -21,21 +24,115 @@ class _Account {
   List<PairedDevice> devices = const [];
   String modeId = 'standard';
   double goalHours = 8;
+
+  Map<String, Object?> toJson() => {
+        'password': password,
+        'profile': {
+          'firstName': profile.firstName,
+          'lastName': profile.lastName,
+          'email': profile.email,
+          'birthDate': profile.birthDate?.toIso8601String(),
+          'nationality': profile.nationality,
+          'phone': profile.phone,
+          'heightCm': profile.heightCm,
+          'weightKg': profile.weightKg,
+          'role': profile.role.name,
+        },
+        'devices': [
+          for (final d in devices)
+            {'id': d.id, 'name': d.name, 'serial': d.serial, 'firmware': d.firmware, 'signal': d.signal, 'online': d.online},
+        ],
+        'modeId': modeId,
+        'goalHours': goalHours,
+      };
+
+  static _Account fromJson(Map<String, dynamic> j) {
+    final p = j['profile'] as Map<String, dynamic>;
+    final birth = p['birthDate'] as String?;
+    final account = _Account(
+      j['password'] as String,
+      UserProfile(
+        firstName: p['firstName'] as String? ?? '',
+        lastName: p['lastName'] as String? ?? '',
+        email: p['email'] as String? ?? '',
+        birthDate: birth == null ? null : DateTime.tryParse(birth),
+        nationality: p['nationality'] as String? ?? '',
+        phone: p['phone'] as String? ?? '',
+        heightCm: (p['heightCm'] as num?)?.toInt() ?? 170,
+        weightKg: (p['weightKg'] as num?)?.toInt() ?? 65,
+        role: p['role'] == UserRole.doctor.name ? UserRole.doctor : UserRole.user,
+      ),
+    );
+    account
+      ..devices = [
+        for (final d in (j['devices'] as List? ?? const []).cast<Map<String, dynamic>>())
+          PairedDevice(
+            id: d['id'] as String,
+            name: d['name'] as String,
+            serial: d['serial'] as String,
+            firmware: d['firmware'] as String,
+            signal: (d['signal'] as num).toDouble(),
+            online: d['online'] as bool,
+          ),
+      ]
+      ..modeId = j['modeId'] as String? ?? 'standard'
+      ..goalHours = (j['goalHours'] as num?)?.toDouble() ?? 8;
+    return account;
+  }
 }
 
 /// STATIC (front-end only) authentication.
 ///
-/// Accounts are kept in memory, so they are lost when the app restarts.
-/// Passwords are stored in plain text here ONLY because this is mock data.
+/// Accounts are saved on the device (browser storage on web), so you can
+/// still log in after a refresh or restart. Passwords are stored in plain
+/// text here ONLY because this is mock data that never leaves the device.
 /// When the Spring Boot API is ready, replace the bodies of [register],
 /// [login], [updateProfile] and [deleteAccount] with `ApiClient` calls: the
 /// server hashes passwords (BCrypt), returns a token AND the account's role,
 /// and must enforce the same role rules (a user can never open doctor data).
 class AuthService {
-  AuthService(this._ref);
+  AuthService(this._ref) {
+    _load();
+  }
 
   final Ref _ref;
   final Map<String, _Account> _accounts = {};
+
+  static const _storeKey = 'mock_accounts_v1';
+
+  /// The device storage, or null where none was set up (unit tests): then
+  /// accounts simply live in memory.
+  SharedPreferences? get _prefs {
+    try {
+      return _ref.read(prefsProvider);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _load() {
+    final raw = _prefs?.getString(_storeKey);
+    if (raw == null) return;
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      map.forEach((k, v) => _accounts[k] = _Account.fromJson(v as Map<String, dynamic>));
+    } catch (_) {
+      // Unreadable data from an older version: start fresh.
+      _accounts.clear();
+    }
+  }
+
+  void _save() {
+    _prefs?.setString(_storeKey, jsonEncode({for (final e in _accounts.entries) e.key: e.value.toJson()}));
+  }
+
+  /// Keeps a newly paired (or removed) mattress with the signed-in account.
+  void _devicesChanged(List<PairedDevice> devices) {
+    final account = _accounts[_key(_ref.read(userProvider).email)];
+    if (account == null || identical(account.devices, devices)) return;
+    account.devices = devices;
+    _save();
+  }
 
   static String _key(String email) => email.trim().toLowerCase();
 
@@ -54,6 +151,7 @@ class AuthService {
     final account = _Account(password, profile.copyWith(email: email.trim()));
     if (profile.isDoctor) account.modeId = kDoctorModeId;
     _accounts[k] = account;
+    _save();
     _signIn(account);
     return const AuthResult.ok();
   }
@@ -74,7 +172,10 @@ class AuthService {
     final k = _key(profile.email);
     final account = _accounts[k];
     final safe = account == null ? profile : profile.copyWith(role: account.profile.role);
-    if (account != null) account.profile = safe;
+    if (account != null) {
+      account.profile = safe;
+      _save();
+    }
     _ref.read(userProvider.notifier).state = safe;
   }
 
@@ -90,6 +191,7 @@ class AuthService {
     if (account != null && !user.isDoctor) {
       account.modeId = modeId;
       if (goalHours != null) account.goalHours = goalHours;
+      _save();
     }
     _ref.read(activeModeIdProvider.notifier).state = modeId;
     if (goalHours != null) _ref.read(sleepGoalProvider.notifier).state = goalHours;
@@ -103,12 +205,14 @@ class AuthService {
         ..devices = _ref.read(devicesProvider)
         ..modeId = _ref.read(activeModeIdProvider)
         ..goalHours = _ref.read(sleepGoalProvider);
+      _save();
     }
     _reset();
   }
 
   void deleteAccount() {
     _accounts.remove(_key(_ref.read(userProvider).email));
+    _save();
     _reset();
   }
 
@@ -131,4 +235,8 @@ class AuthService {
 bool canUseMode(UserProfile user, String modeId) =>
     user.isDoctor ? modeId == kDoctorModeId : modeId != kDoctorModeId;
 
-final authServiceProvider = Provider<AuthService>((ref) => AuthService(ref));
+final authServiceProvider = Provider<AuthService>((ref) {
+  final auth = AuthService(ref);
+  ref.listen<List<PairedDevice>>(devicesProvider, (_, next) => auth._devicesChanged(next));
+  return auth;
+});
