@@ -14,6 +14,11 @@ Sleep program, schedule, nightly routine and the 10 personalization modes.
 The router (`core/navigation/app_router.dart`) imports these four files.
 Keep them at these paths.
 
+`/modes/change`, `/modes/:id` and `/hub/:id` are full-screen routes outside the
+tab shell, because Profile and a mode space (pages above the shell) open them.
+Don't move them under the `/modes` tab route: pushing a shell route from a page
+above the shell crashes with `'!keyReservation.contains(key)'`.
+
 ## Folder structure
 
 ```

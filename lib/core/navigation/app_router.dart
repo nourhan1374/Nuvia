@@ -70,6 +70,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (c, s) => _fade(s, ModeHubScreen(modeId: s.pathParameters['id']!)),
       ),
 
+      // ── Module 4 · Personalization full-screen flows. They live outside the
+      //    tab shell because Profile and a mode's space (pages shown above the
+      //    shell) open them too: pushing a route that sits inside the shell
+      //    from such a page builds a second copy of the shell and crashes with
+      //    '!keyReservation.contains(key)'. As top-level routes they open the
+      //    same way from every button. '/modes/change' must come before
+      //    '/modes/:id' so "change" isn't read as a mode id.
+      GoRoute(path: '/modes/change', pageBuilder: (c, s) => _fade(s, const ChangeModeScreen())),
+      GoRoute(
+        path: '/modes/:id',
+        pageBuilder: (c, s) => _fade(s, ModeDetailScreen(modeId: s.pathParameters['id']!)),
+      ),
+
       // ── Module 5 (full-screen details)
       GoRoute(path: '/notifications', pageBuilder: (c, s) => _slideUp(s, const NotificationsScreen())),
       GoRoute(
@@ -91,18 +104,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             GoRoute(path: '/history', pageBuilder: (c, s) => _fade(s, const HistoryScreen())),
           ]),
           StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/modes',
-              pageBuilder: (c, s) => _fade(s, const ModesScreen()),
-              routes: [
-                // Must come before ':id' so "change" isn't read as a mode id.
-                GoRoute(path: 'change', pageBuilder: (c, s) => _fade(s, const ChangeModeScreen())),
-                GoRoute(
-                  path: ':id',
-                  pageBuilder: (c, s) => _fade(s, ModeDetailScreen(modeId: s.pathParameters['id']!)),
-                ),
-              ],
-            ),
+            // '/modes/change' and '/modes/:id' are top-level routes (see above).
+            GoRoute(path: '/modes', pageBuilder: (c, s) => _fade(s, const ModesScreen())),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: '/insights', pageBuilder: (c, s) => _fade(s, const InsightsScreen())),
