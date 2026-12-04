@@ -138,7 +138,9 @@ class _GrowingLineChartState extends State<GrowingLineChart> {
                 interval: (v.length / 4).floorToDouble().clamp(1, 1000).toDouble(),
                 getTitlesWidget: (value, meta) {
                   final i = value.round();
-                  if (widget.xLabel == null || i < 0 || i >= v.length) return const SizedBox.shrink();
+                  final step = (v.length / 4).floor().clamp(1, 1000);
+                  // Skip the extra end label fl_chart adds, or it overlaps.
+                  if (widget.xLabel == null || i < 0 || i >= v.length || i % step != 0) return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(widget.xLabel!(i), style: AppText.body(11, color: AppColors.textLow)),

@@ -176,7 +176,10 @@ class SensorLineChart extends StatelessWidget {
                 interval: math.max(1, (n / 4).floor()).toDouble(),
                 getTitlesWidget: (value, meta) {
                   final i = value.round();
-                  if (xLabel == null || i < 0 || i >= n) return const SizedBox.shrink();
+                  final step = math.max(1, (n / 4).floor());
+                  // fl_chart also labels the last point; skip it when it falls
+                  // between two steps, or it prints on top of its neighbour.
+                  if (xLabel == null || i < 0 || i >= n || i % step != 0) return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.only(top: 5),
                     child: Text(xLabel!(i), style: AppText.body(11, color: AppColors.textLow)),
