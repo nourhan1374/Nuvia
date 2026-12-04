@@ -86,24 +86,29 @@ class _NationalitySheetState extends State<_NationalitySheet> {
             Expanded(
               child: items.isEmpty
                   ? Center(child: Text('No match', style: AppText.body(14)))
-                  : ListView.builder(
-                      itemCount: items.length,
-                      itemBuilder: (context, i) {
-                        final n = items[i];
-                        final isSelected = n == widget.selected;
-                        return ListTile(
-                          title: Text(
-                            n,
-                            style: AppText.body(
-                              15,
-                              color: isSelected ? AppColors.lavender : AppColors.textHi,
-                              weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  // The list gets its own Material: ListTile draws its tap ripple on
+                  // the nearest Material, which would otherwise sit under this card.
+                  : Material(
+                      type: MaterialType.transparency,
+                      child: ListView.builder(
+                        itemCount: items.length,
+                        itemBuilder: (context, i) {
+                          final n = items[i];
+                          final isSelected = n == widget.selected;
+                          return ListTile(
+                            title: Text(
+                              n,
+                              style: AppText.body(
+                                15,
+                                color: isSelected ? AppColors.lavender : AppColors.textHi,
+                                weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          trailing: isSelected ? const Icon(Icons.check_rounded, color: AppColors.lavender) : null,
-                          onTap: () => Navigator.pop(context, n),
-                        );
-                      },
+                            trailing: isSelected ? const Icon(Icons.check_rounded, color: AppColors.lavender) : null,
+                            onTap: () => Navigator.pop(context, n),
+                          );
+                        },
+                      ),
                     ),
             ),
           ],

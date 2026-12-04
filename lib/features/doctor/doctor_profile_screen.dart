@@ -68,6 +68,7 @@ class DoctorProfileScreen extends ConsumerWidget {
     void back() => context.canPop() ? context.pop() : context.go('/doctor');
 
     return StarfieldBackground(
+      animate: false, // still sky keeps this data-heavy screen light
       showClouds: false,
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -96,7 +97,7 @@ class DoctorProfileScreen extends ConsumerWidget {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(20),
-                        gradient: const LinearGradient(colors: [Color(0xFF14B8A6), Color(0xFF3B82F6)]),
+                        gradient: AppColors.aurora,
                       ),
                       child: Text(initials.isEmpty ? 'Dr' : initials,
                           style: AppText.display(22, color: Colors.white)),

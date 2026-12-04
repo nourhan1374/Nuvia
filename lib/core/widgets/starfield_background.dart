@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/scheduler.dart';
+import 'motion.dart';
 
 import '../theme/app_colors.dart';
 
@@ -16,6 +16,7 @@ class StarfieldBackground extends StatefulWidget {
     this.intensity = 1,
     this.showClouds = true,
     this.cloudHeight = 0.24,
+    this.animate = true,
   });
 
   final Widget child;
@@ -23,6 +24,10 @@ class StarfieldBackground extends StatefulWidget {
   final double intensity;
   final bool showClouds;
   final double cloudHeight; // fraction of the screen covered by clouds
+
+  /// False for a still sky. Used on the data-heavy doctor screens: on the web
+  /// every sky frame redraws the whole screen, charts and text included.
+  final bool animate;
 
   @override
   State<StarfieldBackground> createState() => _StarfieldBackgroundState();
@@ -35,13 +40,11 @@ class _Star {
   final bool sparkle;
 }
 
-class _StarfieldBackgroundState extends State<StarfieldBackground> with SingleTickerProviderStateMixin {
-  static const _loopMs = 40000; // one full drift of the clouds
-  static const _frameMs = 50; // clouds move slowly, so 20 frames a second is plenty
+class _StarfieldBackgroundState extends State<StarfieldBackground> {
+  static const _loopSeconds = 40.0; // one full drift of the clouds
 
   final _progress = ValueNotifier<double>(0); // 0..1 through the cloud loop
-  late final Ticker _ticker = createTicker(_onTick); // muted by Flutter when hidden or in background
-  int _lastPaintMs = -_frameMs;
+  bool _drifting = false;
   late final List<_Star> _stars;
 
   @override
@@ -63,26 +66,21 @@ class _StarfieldBackgroundState extends State<StarfieldBackground> with SingleTi
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final animate = widget.showClouds && !reduceMotion;
-    if (!animate) {
-      if (_ticker.isActive) _ticker.stop();
-    } else if (!_ticker.isActive) {
-      _lastPaintMs = -_frameMs;
-      _ticker.start();
-    }
+    // Still when reduce motion is on, when the screen is hidden, when there are
+    // no clouds to drift, or when the screen asks for a still sky (the
+    // data-heavy doctor screens). Otherwise the clouds follow the shared
+    // 20 fps clock: they move slowly, so that is plenty.
+    final drift = widget.animate && widget.showClouds && ambientMotionAllowed(context);
+    if (drift == _drifting) return;
+    _drifting = drift;
+    drift ? AmbientClock.instance.subscribe(_onClock) : AmbientClock.instance.unsubscribe(_onClock);
   }
 
-  void _onTick(Duration elapsed) {
-    final ms = elapsed.inMilliseconds;
-    if (ms - _lastPaintMs < _frameMs) return;
-    _lastPaintMs = ms;
-    _progress.value = (ms % _loopMs) / _loopMs;
-  }
+  void _onClock() => _progress.value = (AmbientClock.instance.seconds % _loopSeconds) / _loopSeconds;
 
   @override
   void dispose() {
-    _ticker.dispose();
+    if (_drifting) AmbientClock.instance.unsubscribe(_onClock);
     _progress.dispose();
     super.dispose();
   }

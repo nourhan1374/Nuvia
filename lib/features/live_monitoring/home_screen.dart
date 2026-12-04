@@ -6,6 +6,7 @@ import '../../core/api/providers.dart';
 import '../../core/models/sensor_packet.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/visible_watch.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/mattress_scene.dart';
@@ -15,7 +16,8 @@ import 'widgets/mode_spotlight.dart';
 import 'widgets/sensor_widgets.dart';
 
 /// The latest live packets, or an empty list while waiting.
-List<SensorPacket> _window(WidgetRef ref) => ref.watch(liveWindowProvider).valueOrNull ?? const <SensorPacket>[];
+List<SensorPacket> _window(BuildContext context, WidgetRef ref) =>
+    watchWhileVisible(context, ref, liveWindowProvider).valueOrNull ?? const <SensorPacket>[];
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -133,7 +135,7 @@ class _HeroCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final w = _window(ref);
+    final w = _window(context, ref);
     if (w.isEmpty) return const SizedBox.shrink();
     final r = w.last;
     final session = ref.watch(sessionProvider);
@@ -364,7 +366,7 @@ class _SensorList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final window = _window(ref);
+    final window = _window(context, ref);
     if (window.isEmpty) return const SizedBox.shrink();
     final r = window.last;
     final rows = [
@@ -472,7 +474,7 @@ class _TonightRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final w = _window(ref);
+    final w = _window(context, ref);
     if (w.isEmpty) return const SizedBox.shrink();
     final r = w.last;
     Widget stat(Widget lead, String value, String label, String sensor) => Expanded(
