@@ -23,7 +23,7 @@ class ModeSpotlight extends ConsumerWidget {
       ),
       child: Pressable(
         key: ValueKey(mode.id),
-        onTap: () => context.go(mode.id == 'doctor' ? '/doctor' : '/hub/${mode.id}'),
+        onTap: () => mode.id == 'doctor' ? context.go('/doctor') : context.push('/hub/${mode.id}'), // push: Back returns here
         child: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(

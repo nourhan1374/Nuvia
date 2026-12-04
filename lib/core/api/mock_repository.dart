@@ -344,9 +344,11 @@ class MockRepository {
     ];
   }
 
-  static const tonightSummary =
-      'You slept 7h 24m with a score of 84. Your heart rate from the mattress sensor settled to 57 bpm by 2 am, '
-      'and the room stayed at 22°C. One short breathing rise around 3 am was flagged for you to review.';
+  /// Plain-language summary of [n], so it matches History for the same night.
+  static String tonightSummary(SleepNight n) =>
+      'You slept ${n.durationLabel} with a score of ${n.score}. Your heart rate from the mattress sensor settled '
+      'to ${n.hrMin.round()} bpm, and the room stayed around ${n.tempAvg.round()}°C. '
+      'One short breathing rise around 3 am was flagged for you to review.';
 
   static const insights = <Insight>[
     Insight(

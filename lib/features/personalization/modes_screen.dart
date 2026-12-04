@@ -62,7 +62,7 @@ class ModesScreen extends ConsumerWidget {
                       icon: Icons.auto_awesome_rounded,
                       label: active.id == 'doctor' ? 'Dashboard' : 'Open my space',
                       color: active.colors.first,
-                      onTap: () => context.go(active.id == 'doctor' ? '/doctor' : '/hub/${active.id}'),
+                      onTap: () => active.id == 'doctor' ? context.go('/doctor') : context.push('/hub/${active.id}'), // push: Back returns here
                     ),
                   ),
                   const SizedBox(width: 10),

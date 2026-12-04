@@ -75,7 +75,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                             const ChipTag('Last night', color: AppColors.teal, icon: Icons.auto_awesome_rounded),
                             const SizedBox(height: 10),
                             TypewriterText(
-                              MockRepository.tonightSummary,
+                              MockRepository.tonightSummary(ref.watch(historyProvider).first),
                               style: AppText.body(14, color: AppColors.textHi, height: 1.5),
                             ),
                           ],
