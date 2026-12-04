@@ -42,7 +42,7 @@ class HubSection {
   final String subtitle;
   final List<HubItem> items;
   final HubLayout layout;
-  final String kind; // 'stories' marks where "Tonight's pick" comes from
+  final String kind; // e.g. 'stories'
 }
 
 class ModeContent {

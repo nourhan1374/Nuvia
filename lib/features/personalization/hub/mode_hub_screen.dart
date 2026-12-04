@@ -58,19 +58,6 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
     final isBaby = mode.id == 'baby';
     final bottom = MediaQuery.paddingOf(context).bottom;
 
-    // "Tonight's pick" for Baby & Parent: first visible story.
-    HubItem? pick;
-    if (isBaby) {
-      for (final s in content.sections.where((s) => s.kind == 'stories')) {
-        for (final i in s.items) {
-          if (_visible(i)) {
-            pick = i;
-            break;
-          }
-        }
-      }
-    }
-
     Widget body = StarfieldBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -98,10 +85,6 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
                   if (isBaby) ...[
                     const SectionHeader('Tell us about tonight'),
                     FadeSlideIn(delay: stagger(1), child: _parentControls(mode)),
-                    if (pick != null) ...[
-                      const SizedBox(height: 14),
-                      FadeSlideIn(delay: stagger(2), child: HubPickCard(item: pick, mode: mode)),
-                    ],
                   ],
                   for (var s = 0; s < content.sections.length; s++)
                     ..._section(content.sections[s], mode, s),
