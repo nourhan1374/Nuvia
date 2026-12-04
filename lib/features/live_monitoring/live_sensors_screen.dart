@@ -6,6 +6,7 @@ import '../../core/models/sensor_packet.dart';
 import '../../core/models/sleep_night.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/visible_watch.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/motion.dart';
@@ -19,7 +20,7 @@ class LiveSensorsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(selectedSensorProvider);
-    final live = ref.watch(liveWindowProvider);
+    final live = watchWhileVisible(context, ref, liveWindowProvider);
     final window = live.valueOrNull ?? const <SensorPacket>[];
     final failed = live.hasError && window.isEmpty;
     // Green only while data is really streaming.
@@ -255,7 +256,7 @@ class _AdxlPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accel = ref.watch(accelProvider).valueOrNull ?? const <Accel>[];
+    final accel = watchWhileVisible(context, ref, accelProvider).valueOrNull ?? const <Accel>[];
     final r = window.last;
     final n = window.length;
     return Column(

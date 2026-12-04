@@ -22,6 +22,7 @@ dependencies:
 
   material_ui: any
   cupertino_ui: any
+  pdf: ^3.13.1               # real PDF reports (export sheet, doctor clinical summary)
 dev_dependencies:
   flutter_test:
     sdk: flutter

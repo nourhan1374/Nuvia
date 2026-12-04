@@ -2,29 +2,88 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/scheduler.dart';
 
 import '../theme/app_colors.dart';
 
-/// For widgets with an endless decorative animation: [loop] runs on repeat,
-/// but is stopped while the phone's "reduce motion" accessibility setting is
-/// on. (Flutter already pauses it when the app is in the background or the
-/// screen is hidden behind another one.)
+/// One shared clock for every endless decorative animation (sky, mattress,
+/// pulsing dots, orbs...). It ticks [fps] times a second while anything is
+/// listening, and stops when nothing is.
+///
+/// Why: on the web every frame redraws the whole screen. With each decoration
+/// on its own full-speed ticker the app asked for a frame on every screen
+/// refresh, even when idle. Sharing one 20 fps clock keeps the movement and
+/// caps decorative redraws at 20 a second, however many are on screen.
+class AmbientClock {
+  AmbientClock._();
+  static final instance = AmbientClock._();
+
+  static const fps = 20;
+
+  final _listeners = <VoidCallback>{};
+  final _watch = Stopwatch();
+  Timer? _timer;
+
+  /// Seconds of animation so far. Pauses while nothing is listening, so
+  /// animations carry on where they stopped.
+  double get seconds => _watch.elapsedMicroseconds / 1e6;
+
+  void subscribe(VoidCallback listener) {
+    if (!_listeners.add(listener) || _timer != null) return;
+    _watch.start();
+    _timer = Timer.periodic(const Duration(microseconds: 1000000 ~/ fps), (_) {
+      for (final l in List.of(_listeners)) {
+        l();
+      }
+    });
+  }
+
+  void unsubscribe(VoidCallback listener) {
+    if (!_listeners.remove(listener) || _listeners.isNotEmpty) return;
+    _timer?.cancel();
+    _timer = null;
+    _watch.stop();
+  }
+}
+
+/// Whether endless decorations here should move: not while the phone's
+/// "reduce motion" setting is on, and not while the screen is hidden (another
+/// tab, or behind another page). Call from didChangeDependencies.
+bool ambientMotionAllowed(BuildContext context) =>
+    TickerMode.valuesOf(context).enabled && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+
+/// For widgets with an endless decorative animation: [loop] follows the shared
+/// [AmbientClock] (its duration is one cycle), and stands still while
+/// [ambientMotionAllowed] is false.
 mixin LoopingAnimation<T extends StatefulWidget> on State<T> {
   AnimationController get loop;
 
   /// Play forwards and backwards (e.g. a blinking light).
   bool get loopReverse => false;
 
+  bool _looping = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (reduceMotion) {
-      if (loop.isAnimating) loop.stop();
-    } else if (!loop.isAnimating) {
-      loop.repeat(reverse: loopReverse);
-    }
+    _setLooping(ambientMotionAllowed(context));
+  }
+
+  void _setLooping(bool on) {
+    if (on == _looping) return;
+    _looping = on;
+    on ? AmbientClock.instance.subscribe(_onClock) : AmbientClock.instance.unsubscribe(_onClock);
+  }
+
+  void _onClock() {
+    final cycle = (loop.duration ?? const Duration(seconds: 1)).inMicroseconds / 1e6;
+    final t = (AmbientClock.instance.seconds % cycle) / cycle;
+    loop.value = loopReverse ? 1 - (2 * t - 1).abs() : t;
+  }
+
+  @override
+  void dispose() {
+    _setLooping(false);
+    super.dispose();
   }
 }
 
@@ -288,28 +347,34 @@ class PhaseClock extends ChangeNotifier {
   }
 }
 
-/// Mixin that drives a [PhaseClock] from a frame ticker.
-mixin PhaseClockMixin<T extends StatefulWidget> on State<T>, SingleTickerProviderStateMixin<T> {
+/// Mixin that drives a [PhaseClock] from the shared [AmbientClock].
+mixin PhaseClockMixin<T extends StatefulWidget> on State<T> {
   final PhaseClock clock = PhaseClock();
-  late final Ticker _ticker;
-  Duration _last = Duration.zero;
+  double? _last;
+  bool _running = false;
 
   double get clockRate;
 
   @override
-  void initState() {
-    super.initState();
-    _ticker = createTicker((elapsed) {
-      final dt = (elapsed - _last).inMicroseconds / 1e6;
-      _last = elapsed;
-      clock.advance(dt.clamp(0.0, 0.1).toDouble(), clockRate);
-    })
-      ..start();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final on = ambientMotionAllowed(context);
+    if (on == _running) return;
+    _running = on;
+    _last = null;
+    on ? AmbientClock.instance.subscribe(_onClock) : AmbientClock.instance.unsubscribe(_onClock);
+  }
+
+  void _onClock() {
+    final now = AmbientClock.instance.seconds;
+    final dt = _last == null ? 0.0 : (now - _last!).clamp(0.0, 0.1).toDouble();
+    _last = now;
+    clock.advance(dt, clockRate);
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    if (_running) AmbientClock.instance.unsubscribe(_onClock);
     clock.dispose();
     super.dispose();
   }

@@ -212,7 +212,7 @@ class ScoreSpark extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 450), // short: while it runs, every chart on screen redraws each frame
       curve: Curves.easeOutCubic,
       builder: (context, t, _) => SizedBox(
         height: height,
@@ -298,7 +298,7 @@ class SleepHoursBars extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 450), // short: while it runs, every chart on screen redraws each frame
       curve: Curves.easeOutCubic,
       builder: (context, t, _) => SizedBox(
         height: height,
