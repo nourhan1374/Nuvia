@@ -9,11 +9,14 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/mode_tile.dart';
+import '../../core/widgets/starfield_background.dart';
 import 'state/personalization_providers.dart';
 
 /// Switch to another sleep mode after sign-up (route `/modes/change`).
 ///
 /// Opened from "Change mode" in a mode's space, the Modes tab and Profile.
+/// It is a full-screen route outside the tab shell (see `app_router.dart`), so
+/// every one of those buttons opens the same screen the same way.
 /// The current mode is preselected; picking another and confirming saves it
 /// to the account through [PersonalizationController.switchTo]. Only the mode
 /// and its goal change: profile, devices, sleep history, schedule, routine,
@@ -92,57 +95,59 @@ class _ChangeModeScreenState extends ConsumerState<ChangeModeScreen> {
     final isSame = selected.id == current.id;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CircleIconButton(icon: Icons.arrow_back_rounded, onTap: _back),
-                    const SizedBox(height: 16),
-                    FadeSlideIn(child: Text('Change mode', style: AppText.display(22, weight: FontWeight.w700))),
-                    const SizedBox(height: 6),
-                    FadeSlideIn(
-                      delay: stagger(1),
-                      child: Text(
-                        "You're in ${current.name} mode. Pick another one — your sleep history and devices stay as they are.",
-                        style: AppText.body(14, height: 1.45),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    for (var i = 0; i < modes.length; i++) ...[
+    return StarfieldBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CircleIconButton(icon: Icons.arrow_back_rounded, onTap: _back),
+                      const SizedBox(height: 16),
+                      FadeSlideIn(child: Text('Change mode', style: AppText.display(22, weight: FontWeight.w700))),
+                      const SizedBox(height: 6),
                       FadeSlideIn(
-                        delay: stagger(2 + i, base: 80, step: 35),
-                        child: ModeTile(
-                          mode: modes[i],
-                          selected: modes[i].id == selected.id,
-                          badge: modes[i].id == current.id ? 'Current' : null,
-                          onTap: _saving ? () {} : () => setState(() => _selectedId = modes[i].id),
+                        delay: stagger(1),
+                        child: Text(
+                          "You're in ${current.name} mode. Pick another one — your sleep history and devices stay as they are.",
+                          style: AppText.body(14, height: 1.45),
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 20),
+                      for (var i = 0; i < modes.length; i++) ...[
+                        FadeSlideIn(
+                          delay: stagger(2 + i, base: 80, step: 35),
+                          child: ModeTile(
+                            mode: modes[i],
+                            selected: modes[i].id == selected.id,
+                            badge: modes[i].id == current.id ? 'Current' : null,
+                            onTap: _saving ? () {} : () => setState(() => _selectedId = modes[i].id),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(20, 8, 20, bottomInset + 8),
-              child: GradientButton(
-                label: isSame ? 'Pick a different mode' : 'Switch to ${selected.name}',
-                icon: isSame ? null : Icons.swap_horiz_rounded,
-                gradient: selected.gradient,
-                loading: _saving,
-                onPressed: isSame ? null : () => _confirm(current, selected),
+              Padding(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, bottomInset + 8),
+                child: GradientButton(
+                  label: isSame ? 'Pick a different mode' : 'Switch to ${selected.name}',
+                  icon: isSame ? null : Icons.swap_horiz_rounded,
+                  gradient: selected.gradient,
+                  loading: _saving,
+                  onPressed: isSame ? null : () => _confirm(current, selected),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
