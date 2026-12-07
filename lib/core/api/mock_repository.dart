@@ -17,14 +17,29 @@ class MockRepository {
   static List<SleepNight> nights(int count) =>
       List.generate(count, (i) => _night(i), growable: false);
 
-  static SleepNight _night(int i) {
-    final r = math.Random(i * 31 + 7);
+  /// DEMO ONLY: the other side of the mattress in Couple mode, until the
+  /// backend returns per-side data from the 12 pressure channels (MR20).
+  static List<SleepNight> partnerNights(int count) =>
+      List.generate(count, (i) => _night(i, seed: 101), growable: false);
+
+  /// DEMO ONLY: a child's nights on their own child-sized topper (Baby &
+  /// Parent, MR27/MR28), until a child device can be paired.
+  static List<SleepNight> childNights(int count) =>
+      List.generate(count, (i) => _night(i, seed: 202, bedHour: 19, inBedBase: 560), growable: false);
+
+  /// DEMO ONLY: a dependent's nights for the Caretaker summary, keyed by a
+  /// stable number per linked person.
+  static List<SleepNight> dependentNights(int count, int personSeed) =>
+      List.generate(count, (i) => _night(i, seed: 300 + personSeed), growable: false);
+
+  static SleepNight _night(int i, {int seed = 0, int bedHour = 22, int inBedBase = 400}) {
+    final r = math.Random(i * 31 + 7 + seed * 1009);
     final today = DateTime.now();
     final morning = DateTime(today.year, today.month, today.day).subtract(Duration(days: i));
     final bedtime = morning
         .subtract(const Duration(days: 1))
-        .add(Duration(hours: 22, minutes: 15 + r.nextInt(95)));
-    final inBed = 400 + r.nextInt(110);
+        .add(Duration(hours: bedHour, minutes: 15 + r.nextInt(95)));
+    final inBed = inBedBase + r.nextInt(110);
 
     // Estimated stages in ~90 min cycles (ADXL355 movement + heart rate).
     final stages = <StageSegment>[];
@@ -101,7 +116,7 @@ class MockRepository {
       description: 'The default NUVIA experience: live vitals, nightly reports and gentle guidance for healthy sleep.',
       icon: Icons.nights_stay_rounded,
       colors: [AppColors.violet, AppColors.sky],
-      features: ['Full live dashboard', 'Nightly sleep score', 'Weekly trends'],
+      features: ['Full live dashboard', 'Nightly sleep score', 'Weekly sleep balance and debt', 'Your best bedtime from history'],
       settings: ['Morning report', 'Bedtime reminder'],
       defaultGoalHours: 8,
       spotlightTitle: 'Standard mode',
@@ -113,10 +128,10 @@ class MockRepository {
       id: 'student',
       name: 'Student',
       tagline: 'Protect sleep around study & exams',
-      description: 'Links your study calendar with your sleep so memory-building sleep is protected before exams.',
+      description: 'Enter your exam and deadline dates. NUVIA tracks how regular your sleep is in study periods, flags short or skipped nights before exams and relates late screens and caffeine to your sleep.',
       icon: Icons.school_rounded,
       colors: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
-      features: ['Exam countdown', 'Study–sleep balance', 'Late-screen nudges'],
+      features: ['Exam & deadline dates with countdown', 'Bedtime and wake-time regularity', 'Short-night flags before exams', 'Screens & caffeine vs sleep quality'],
       settings: ['Exam week boost', 'Screen-time reminder', 'Nap suggestions'],
       defaultGoalHours: 7.5,
       spotlightTitle: 'Exam in 2 days',
@@ -128,10 +143,10 @@ class MockRepository {
       id: 'athlete',
       name: 'Athlete',
       tagline: 'Recovery-first sleep insights',
-      description: 'Tracks overnight heart-rate recovery and restlessness to estimate how ready you are to train.',
+      description: 'Log your training sessions. Each night NUVIA estimates your recovery from sleep duration, restlessness, breathing rate and heart-rate trend against your own baseline, and relates training load to the next night.',
       icon: Icons.directions_run_rounded,
       colors: [Color(0xFFF97316), Color(0xFFFACC15)],
-      features: ['Recovery score', 'Resting HR trend', 'Training-day tips'],
+      features: ['Training log (type, duration, intensity)', 'Nightly recovery estimate', 'Training load vs next night', 'Extra-sleep or lighter-training suggestions'],
       settings: ['Post-workout wind down', 'Recovery alerts'],
       defaultGoalHours: 9,
       spotlightTitle: 'Recovery estimate',
@@ -143,10 +158,10 @@ class MockRepository {
       id: 'shift',
       name: 'Shift Worker',
       tagline: 'Built for irregular schedules',
-      description: 'Adapts goals to day-sleep and rotating shifts, and helps you anchor a consistent sleep window.',
+      description: 'Enter day, evening, night or rotating shifts. Sleep is tracked at any time of day, each shift type keeps its own baseline, and NUVIA recommends sleep windows that fit your next shifts.',
       icon: Icons.schedule_rounded,
       colors: [Color(0xFF0EA5E9), Color(0xFF6366F1)],
-      features: ['Shift calendar', 'Day-sleep scoring', 'Light-exposure tips'],
+      features: ['Shift rota (day, evening, night, rotating)', 'Daytime sleep and naps', 'Separate baselines per shift type', 'Sleep windows for upcoming shifts'],
       settings: ['Blackout reminder', 'Pre-shift nap'],
       defaultGoalHours: 7,
       spotlightTitle: 'Day sleep window',
@@ -158,10 +173,10 @@ class MockRepository {
       id: 'travel',
       name: 'Travel & Jet Lag',
       tagline: 'Shift your clock gently',
-      description: 'Plans gradual bedtime shifts toward your destination time zone before and after you fly.',
+      description: 'Enter your trip dates and destination time zone. NUVIA plans gradual bedtime shifts before departure and after return, tracks how you get back to your baseline, and keeps travel nights out of it.',
       icon: Icons.flight_takeoff_rounded,
       colors: [Color(0xFF14B8A6), Color(0xFF3B82F6)],
-      features: ['Time-zone planner', 'Daily shift targets', 'Light & caffeine timing'],
+      features: ['Trip dates and time zones', 'Gradual before/after plan', 'Adjustment progress after return', 'Travel nights left out of the baseline'],
       settings: ['Auto-detect time zone', 'Daily shift reminder'],
       defaultGoalHours: 8,
       spotlightTitle: 'Adapting to Tokyo',
@@ -173,11 +188,11 @@ class MockRepository {
       id: 'couple',
       name: 'Couple',
       tagline: 'Two sleepers, two reports',
-      description: 'Separates the left and right sides of the mattress so each partner gets their own results.',
+      description: 'Two sleepers on one mattress, each with their own profile and their own side. NUVIA relates one partner\'s movement and snoring to the other\'s wake-ups, and each person\'s data stays private unless they share it.',
       icon: Icons.favorite_rounded,
       colors: [Color(0xFFF43F5E), Color(0xFFA855F7)],
-      features: ['Split-side tracking', 'Two profiles', 'Shared bedtime goal'],
-      settings: ['Partner disturbance insights', 'Share morning summary'],
+      features: ['Two profiles on one mattress', 'Separate results per side', 'Partner disturbance insights', 'Private unless shared'],
+      settings: ['Partner disturbance insights'],
       defaultGoalHours: 8,
       spotlightTitle: 'Both sides tracked',
       spotlightBody: 'Left: you · 64 bpm   Right: partner · 58 bpm',
@@ -188,10 +203,10 @@ class MockRepository {
       id: 'elderly',
       name: 'Elderly',
       tagline: 'Larger text, bed-exit awareness',
-      description: 'Simplified, larger interface with night-time movement and bed-exit monitoring for peace of mind.',
+      description: 'Larger text, bed exits and returns with their duration, a caregiver notice when you do not return in time, and flags for unusual night-time activity — only during the hours you choose.',
       icon: Icons.elderly_rounded,
       colors: [Color(0xFF22C55E), Color(0xFF14B8A6)],
-      features: ['Bed-exit monitor', 'Large-text dashboard', 'Family notifications'],
+      features: ['Bed exits with duration', 'Caregiver notice if not back in time', 'Unusual night activity vs baseline', 'Notification hours'],
       settings: ['Notify family on long bed exit', 'Large text'],
       defaultGoalHours: 7.5,
       hasDependents: true,
@@ -204,10 +219,10 @@ class MockRepository {
       id: 'baby',
       name: 'Baby & Parent',
       tagline: 'A calm parent view',
-      description: 'A parent interface for a separately validated infant system. NUVIA does not replace safe-sleep guidance.',
+      description: 'Follows your child\'s sleep on their own bed with a child-sized topper — never bed-sharing in an adult bed. Shows sleep duration, night wakings and bed exits, notifies you of wakings, and tracks your own disruption. Not a medical or infant safety device.',
       icon: Icons.child_care_rounded,
       colors: [Color(0xFFFDA4AF), Color(0xFFC4B5FD)],
-      features: ['Parent dashboard', 'Gentle alerts', 'Nap log'],
+      features: ["Child's own bed and topper only", 'Duration, wakings and bed exits', 'Notifications of wakings and exits', "Parent's own sleep disruption"],
       settings: ['Quiet-hours alerts', 'Second-parent access'],
       defaultGoalHours: 8,
       hasDependents: true,
@@ -223,7 +238,7 @@ class MockRepository {
       description: 'Monitor authorised dependents with their consent. Only the data they choose to share is visible.',
       icon: Icons.volunteer_activism_rounded,
       colors: [Color(0xFF06B6D4), Color(0xFF84CC16)],
-      features: ['Dependent overview', 'Consent-based sharing', 'Escalation contacts'],
+      features: ['Summary per person: occupancy, bed exits, alerts', 'Consent-based sharing', 'Choose which notifications you get', 'Never shows their vitals'],
       settings: ['Critical alerts only', 'Daily digest'],
       defaultGoalHours: 8,
       hasDependents: true,

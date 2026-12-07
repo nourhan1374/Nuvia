@@ -200,8 +200,15 @@ void main() {
       expect(added.consented, isFalse);
       expect(n.of('elderly').length, before + 1);
 
+      n.setAccess('elderly', added.id, CareAccess.alertsOnly);
+      expect(n.of('elderly').last.access, CareAccess.alertsOnly);
+
+      // CR03: a caregiver never gets full physiological data.
       n.setAccess('elderly', added.id, CareAccess.full);
-      expect(n.of('elderly').last.access, CareAccess.full);
+      expect(n.of('elderly').last.access, CareAccess.summary);
+      // A second parent in Baby & Parent may get the full child view.
+      final parent = n.invite('baby', name: 'Omar', relation: 'Second parent', access: CareAccess.full);
+      expect(parent.access, CareAccess.full);
 
       n.remove('elderly', added.id);
       expect(n.of('elderly').length, before);

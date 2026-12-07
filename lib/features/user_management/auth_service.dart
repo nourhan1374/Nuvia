@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/api/providers.dart';
 import '../../core/models/user_profile.dart';
+import '../personalization/reminders/reminder_sync.dart';
+import '../personalization/state/personalization_sync.dart';
 
 class AuthResult {
   const AuthResult.ok() : error = null;
@@ -211,7 +213,9 @@ class AuthService {
   }
 
   void deleteAccount() {
-    _accounts.remove(_key(_ref.read(userProvider).email));
+    final email = _ref.read(userProvider).email;
+    _ref.read(personalizationSyncProvider).forget(email);
+    _accounts.remove(_key(email));
     _save();
     _reset();
   }
@@ -236,6 +240,11 @@ bool canUseMode(UserProfile user, String modeId) =>
     user.isDoctor ? modeId == kDoctorModeId : modeId != kDoctorModeId;
 
 final authServiceProvider = Provider<AuthService>((ref) {
+  // Loads / saves each account's personalization settings on sign-in and
+  // clears them on sign-out (see personalization_sync.dart).
+  ref.read(personalizationSyncProvider);
+  // Keeps the phone's local reminders in step with the signed-in user's settings.
+  ref.read(reminderSyncProvider);
   final auth = AuthService(ref);
   ref.listen<List<PairedDevice>>(devicesProvider, (_, next) => auth._devicesChanged(next));
   return auth;

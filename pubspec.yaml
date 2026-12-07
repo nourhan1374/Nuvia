@@ -23,6 +23,8 @@ dependencies:
   material_ui: any
   cupertino_ui: any
   pdf: ^3.13.1               # real PDF reports (export sheet, doctor clinical summary)
+  flutter_local_notifications: ^18.0.1 # Personalization: wind-down, jet-lag and pre-shift nap reminders (local, no backend)
+  timezone: '>=0.9.4 <0.11.0' # exact instants for scheduled local notifications
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -14,6 +14,8 @@ import '../doctor/doctor_widgets.dart';
 import 'state/personalization_models.dart';
 import 'state/personalization_providers.dart';
 import 'widgets/care_contacts_card.dart';
+import 'widgets/programs/baby_panel.dart';
+import 'widgets/programs/mode_program_panel.dart';
 import 'widgets/schedule_editor.dart';
 
 /// Preview and configure one mode: what changes, goal, schedule, the mode's
@@ -119,6 +121,8 @@ class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
                         offset: const Offset(0.1, 0),
                         child: _FeatureRow(text: _mode.features[i], gradient: _mode.gradient),
                       ),
+                    const SizedBox(height: 6),
+                    AlertSensitivityNote(mode: _mode),
                     const SectionHeader('Personal goal'),
                     _GoalCard(
                       goal: _goal,
@@ -188,7 +192,7 @@ class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
                     ],
                     if (_mode.id == 'baby') ...[
                       const SizedBox(height: 14),
-                      _SafetyNote(color: _mode.colors.first),
+                      BabySafetyNotice(color: _mode.colors.first),
                     ],
                   ]),
                 ),
@@ -357,33 +361,6 @@ class _GoalCard extends StatelessWidget {
               const Spacer(),
               Text('10h', style: AppText.body(11, color: AppColors.textLow)),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Baby & Parent: NUVIA is not an infant monitor (see project boundaries).
-class _SafetyNote extends StatelessWidget {
-  const _SafetyNote({required this.color});
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return GlassCard(
-      borderColor: color.withValues(alpha: 0.4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.health_and_safety_rounded, color: color, size: 22),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'NUVIA does not monitor infants and never replaces safe-sleep guidance. '
-              'Babies should sleep on their back on a firm, flat surface with no pillows or toppers.',
-              style: AppText.body(12.5, color: AppColors.textHi, height: 1.5),
-            ),
           ),
         ],
       ),

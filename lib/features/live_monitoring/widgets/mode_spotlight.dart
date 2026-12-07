@@ -6,6 +6,7 @@ import '../../../core/api/providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/motion.dart';
+import '../../personalization/state/mode_insight_providers.dart';
 
 /// Home card whose content changes with the active personalization mode —
 /// this is how Module 4 makes the dashboard dynamic.
@@ -15,6 +16,9 @@ class ModeSpotlight extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(activeModeProvider);
+    // Worked out from the mode's own program and data (Module 4), so it
+    // changes as soon as the user edits their exams, shifts, trip, etc.
+    final spot = ref.watch(modeSpotlightProvider(mode.id));
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 500),
       transitionBuilder: (c, a) => FadeTransition(
@@ -58,17 +62,23 @@ class ModeSpotlight extends ConsumerWidget {
                   children: [
                     Text('${mode.name.toUpperCase()} MODE', style: AppText.label.copyWith(color: Colors.white70)),
                     const SizedBox(height: 3),
-                    Text(mode.spotlightTitle, style: AppText.display(16)),
+                    Text(spot.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.display(16)),
                     const SizedBox(height: 3),
-                    Text(mode.spotlightBody, style: AppText.body(12.5, color: Colors.white70, height: 1.35)),
+                    Text(spot.body, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppText.body(12.5, color: Colors.white70, height: 1.35)),
                   ],
                 ),
               ),
               const SizedBox(width: 10),
               Column(
                 children: [
-                  Text(mode.metricValue, style: AppText.display(20)),
-                  Text(mode.metricLabel, style: AppText.body(11, color: Colors.white70)),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 84),
+                    child: Text(spot.metricValue, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppText.display(20)),
+                  ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 84),
+                    child: Text(spot.metricLabel, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppText.body(11, color: Colors.white70)),
+                  ),
                 ],
               ),
             ],
