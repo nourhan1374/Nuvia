@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,6 +8,8 @@ import 'core/api/providers.dart';
 import 'core/navigation/app_router.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'features/personalization/reminders/reminder_scheduler.dart';
+import 'features/personalization/reminders/reminder_sync.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,7 +23,12 @@ Future<void> main() async {
   ));
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(ProviderScope(
-    overrides: [prefsProvider.overrideWithValue(prefs)],
+    overrides: [
+      prefsProvider.overrideWithValue(prefs),
+      // Real local notifications on phones; web and desktop keep the no-op scheduler.
+      if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS))
+        reminderSchedulerProvider.overrideWithValue(LocalNotificationScheduler()),
+    ],
     child: const NuviaApp(),
   ));
 }
