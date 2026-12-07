@@ -6,6 +6,7 @@ import '../../../core/models/sleep_mode.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/glass_card.dart';
+import '../state/mode_insight_providers.dart';
 import '../state/personalization_providers.dart';
 
 /// "Suggested for you" — shown when NUVIA thinks another mode may fit better.
@@ -17,7 +18,9 @@ class ModeSuggestionCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final suggestion = ref.watch(modeSuggestionProvider);
     final dismissed = ref.watch(dismissedSuggestionProvider);
-    final shown = suggestion != null && suggestion.$1.id != dismissed ? suggestion : null;
+    // An event-based suggestion (exam, trip, rota) takes this place when there is one.
+    final hasEvent = ref.watch(eventSuggestionProvider) != null;
+    final shown = !hasEvent && suggestion != null && suggestion.$1.id != dismissed ? suggestion : null;
 
     return AnimatedSize(
       duration: const Duration(milliseconds: 350),

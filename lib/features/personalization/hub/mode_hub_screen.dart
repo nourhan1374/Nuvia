@@ -12,11 +12,12 @@ import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/starfield_background.dart';
 import '../../doctor/doctor_dashboard_screen.dart';
 import '../../doctor/doctor_widgets.dart';
-import '../state/personalization_models.dart';
+import '../state/mode_insight_providers.dart';
 import '../state/personalization_providers.dart';
+import '../widgets/event_suggestion_card.dart';
+import '../widgets/programs/mode_program_panel.dart';
 import 'mode_content.dart';
 import 'mode_motif.dart';
-import 'mode_stats.dart';
 import 'widgets/hub_cards.dart';
 
 /// The personal "space" of a mode: its own colours, motion, stats and content.
@@ -29,8 +30,11 @@ class ModeHubScreen extends ConsumerStatefulWidget {
 }
 
 class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
-  int _age = 1; // Baby & Parent: 0 = 0–1, 1 = 2–4, 2 = 5–8
   String? _challenge; // Baby & Parent: null = everything
+
+  /// Baby & Parent: the child's age band, saved with the mode's program so the
+  /// setup card and this filter always agree.
+  int get _age => ref.watch(modeProgramsProvider).baby.ageBand;
 
   void _back() => context.canPop() ? context.pop() : context.go('/home');
 
@@ -45,16 +49,7 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
     final modes = ref.watch(modesProvider);
     final mode = modes.firstWhere((m) => m.id == widget.modeId, orElse: () => modes.first);
     final content = ModeContent.of(mode.id);
-    final history = ref.watch(historyProvider);
-    final contacts = ref.watch(careContactsProvider)[mode.id] ?? const <CareContact>[];
-    final stats = history.isEmpty
-        ? const <HubStat>[]
-        : hubStatsFor(
-            mode.id,
-            history.first,
-            linkedPeople: contacts.length,
-            consentedPeople: contacts.where((c) => c.consented).length,
-          );
+    final stats = ref.watch(modeStatsProvider(mode.id)); // SR18: each mode shows its own metrics
     final isBaby = mode.id == 'baby';
     final bottom = MediaQuery.paddingOf(context).bottom;
 
@@ -82,9 +77,20 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
                         ],
                       ),
                     ),
+                  // Entered an exam, trip or rota here while another mode is active?
+                  EventSuggestionCard(onlyFor: mode.id),
+                  const SizedBox(height: 14),
+                  FadeSlideIn(delay: stagger(1), child: ModeRecommendationsCard(mode: mode)),
+                  SectionHeader(ModeIdentity.of(mode.id).toolsTitle),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 12),
+                    child: Text(ModeIdentity.of(mode.id).toolsSubtitle, style: AppText.body(12.5)),
+                  ),
+                  ModeProgramPanel(mode: mode),
+                  AlertSensitivityNote(mode: mode),
                   if (isBaby) ...[
-                    const SectionHeader('Tell us about tonight'),
-                    FadeSlideIn(delay: stagger(1), child: _parentControls(mode)),
+                    const SectionHeader('Stories & games for tonight'),
+                    FadeSlideIn(delay: stagger(1), child: _parentControls(mode, content)),
                   ],
                   for (var s = 0; s < content.sections.length; s++)
                     ..._section(content.sections[s], mode, s),
@@ -109,7 +115,7 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
     );
 
     // Elderly mode: larger text everywhere in its space (its "Large text" setting).
-    final prefs = ref.watch(modePreferencesProvider)[mode.id] ?? ModePreferences.defaultsFor(mode);
+    final prefs = ref.watch(modePrefsProvider(mode.id));
     if (mode.id == 'elderly' && (prefs.settings['Large text'] ?? true)) {
       body = MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.15)),
@@ -202,7 +208,11 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
     );
   }
 
-  Widget _parentControls(SleepMode mode) {
+  /// Baby & Parent: pick the child's age and tonight's difficulty. The stories,
+  /// games and tips below are filtered by both. The age is the same setting as
+  /// in the child-bed setup card.
+  Widget _parentControls(SleepMode mode, ModeContent content) {
+    final shown = [for (final sec in content.sections) ...sec.items.where(_visible)].length;
     return GlassCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,7 +222,7 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
           SegmentedPill(
             options: ModeContent.ageBands,
             index: _age,
-            onChanged: (i) => setState(() => _age = i),
+            onChanged: (i) => ref.read(modeProgramsProvider.notifier).updateBaby((b) => b.copyWith(ageBand: i)),
           ),
           const SizedBox(height: 16),
           Text('What is hardest right now?', style: AppText.body(12.5, color: AppColors.textHi, weight: FontWeight.w700)),
@@ -225,6 +235,15 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
               for (final (key, label) in ModeContent.challengeOptions)
                 _chip(label, _challenge == key, mode, () => setState(() => _challenge = key)),
             ],
+          ),
+          const SizedBox(height: 12),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: Text(
+              '$shown ideas below for ${ModeContent.ageBands[_age]}',
+              key: ValueKey('$shown-$_age-$_challenge'),
+              style: AppText.body(12, color: mode.colors.first, weight: FontWeight.w700),
+            ),
           ),
         ],
       ),

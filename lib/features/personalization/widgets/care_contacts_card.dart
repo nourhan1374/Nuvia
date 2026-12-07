@@ -16,9 +16,9 @@ class CareContactsCard extends ConsumerWidget {
   final SleepMode mode;
 
   String get _caption => switch (mode.id) {
-        'elderly' => 'Family who receive your bed-exit alerts.',
+        'elderly' => 'Caregivers who receive your bed-exit notifications. They see a summary only, never your vitals.',
         'baby' => 'Parents and carers who can open the parent view.',
-        'caretaker' => 'People you look after. They choose what to share.',
+        'caretaker' => 'People you look after. They choose what to share; you never see their vitals.',
         _ => 'People linked to this mode.',
       };
 
@@ -122,7 +122,8 @@ Widget _sheetFrame(BuildContext context, {required String title, required Widget
 
 /// Radio-style list for choosing what a person can see.
 class _AccessPicker extends StatelessWidget {
-  const _AccessPicker({required this.value, required this.color, required this.onChanged});
+  const _AccessPicker({required this.modeId, required this.value, required this.color, required this.onChanged});
+  final String modeId;
   final CareAccess value;
   final Color color;
   final ValueChanged<CareAccess> onChanged;
@@ -131,7 +132,7 @@ class _AccessPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        for (final a in CareAccess.values)
+        for (final a in CareAccess.allowedFor(modeId)) // caregivers never get vitals (CR03)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Pressable(
@@ -157,6 +158,33 @@ class _AccessPicker extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Which notifications a person receives (UR10).
+class _NoticePicker extends StatelessWidget {
+  const _NoticePicker({required this.modeId, required this.selected, required this.color, required this.onToggle});
+  final String modeId;
+  final Set<CareNotice> selected;
+  final Color color;
+  final ValueChanged<CareNotice> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final n in CareNotice.forMode(modeId))
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            activeColor: color,
+            value: selected.contains(n),
+            onChanged: (_) => onToggle(n),
+            title: Text(n.label, style: AppText.body(13.5, color: AppColors.textHi, weight: FontWeight.w600)),
           ),
       ],
     );
@@ -189,6 +217,7 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
   final _name = TextEditingController();
   final _relation = TextEditingController();
   CareAccess _access = CareAccess.summary;
+  late Set<CareNotice> _notices = CareNotice.defaultsFor(widget.mode.id);
 
   @override
   void dispose() {
@@ -204,6 +233,7 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
           name: _name.text,
           relation: _relation.text,
           access: _access,
+          notices: _notices,
         );
     Navigator.of(context).pop();
     if (widget.hostContext.mounted) {
@@ -243,7 +273,15 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
             const SizedBox(height: 18),
             Text('What they can see', style: AppText.body(12.5, color: AppColors.textHi, weight: FontWeight.w700)),
             const SizedBox(height: 10),
-            _AccessPicker(value: _access, color: accent, onChanged: (a) => setState(() => _access = a)),
+            _AccessPicker(modeId: widget.mode.id, value: _access, color: accent, onChanged: (a) => setState(() => _access = a)),
+            const SizedBox(height: 12),
+            Text('Notifications they receive', style: AppText.body(12.5, color: AppColors.textHi, weight: FontWeight.w700)),
+            _NoticePicker(
+              modeId: widget.mode.id,
+              selected: _notices,
+              color: accent,
+              onToggle: (n) => setState(() => _notices = _notices.contains(n) ? ({..._notices}..remove(n)) : {..._notices, n}),
+            ),
             const SizedBox(height: 6),
             Text(
               'They will get a link and must accept before anything is shared. You can change or remove access at any time.',
@@ -292,10 +330,29 @@ Future<void> _showContactSheet(BuildContext context, SleepMode mode, CareContact
               Text('What they can see', style: AppText.body(12.5, color: AppColors.textHi, weight: FontWeight.w700)),
               const SizedBox(height: 10),
               _AccessPicker(
+                modeId: mode.id,
                 value: c.access,
                 color: mode.colors.first,
                 onChanged: (a) => ref.read(careContactsProvider.notifier).setAccess(mode.id, c.id, a),
               ),
+              const SizedBox(height: 12),
+              Text('Notifications they receive', style: AppText.body(12.5, color: AppColors.textHi, weight: FontWeight.w700)),
+              _NoticePicker(
+                modeId: mode.id,
+                selected: c.notices,
+                color: mode.colors.first,
+                onToggle: (n) => ref.read(careContactsProvider.notifier).toggleNotice(mode.id, c.id, n),
+              ),
+              if (!c.consented)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => ref.read(careContactsProvider.notifier).simulateAccept(mode.id, c.id),
+                    icon: const Icon(Icons.science_rounded, size: 16, color: AppColors.amber),
+                    label: Text('Demo: mark as accepted (no invite backend yet)',
+                        style: AppText.body(12, color: AppColors.amber, weight: FontWeight.w700)),
+                  ),
+                ),
               const SizedBox(height: 10),
               OutlineButtonX(
                 label: 'Remove ${c.name}',

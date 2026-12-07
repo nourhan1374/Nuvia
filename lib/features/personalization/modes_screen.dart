@@ -10,7 +10,9 @@ import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/motion.dart';
 import 'state/personalization_providers.dart';
 import 'widgets/active_mode_card.dart';
+import 'widgets/event_suggestion_card.dart';
 import 'widgets/mode_suggestion_card.dart';
+import 'widgets/programs/mode_program_panel.dart';
 import 'widgets/routine_card.dart';
 import 'widgets/schedule_editor.dart';
 import 'widgets/schedule_insight_card.dart';
@@ -82,7 +84,12 @@ class ModesScreen extends ConsumerWidget {
                 color: AppColors.sky,
                 onTap: () => context.push('/modes/change'),
               ),
+              const EventSuggestionCard(),
               const ModeSuggestionCard(),
+              if (active.id != 'doctor') ...[
+                const SizedBox(height: 14),
+                FadeSlideIn(delay: stagger(3), child: ModeRecommendationsCard(mode: active)),
+              ],
               const SectionHeader('This week'),
               FadeSlideIn(delay: stagger(3), child: const SleepCalendar()),
               const SizedBox(height: 14),

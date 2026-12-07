@@ -6,6 +6,7 @@ import '../../../core/models/sleep_mode.dart';
 import '../../user_management/auth_service.dart';
 import '../logic/mode_recommender.dart';
 import '../logic/schedule_math.dart';
+import 'mode_programs.dart';
 import 'personalization_models.dart';
 
 // Module 4 · Personalization state.
@@ -26,6 +27,9 @@ class ModePreferencesNotifier extends Notifier<Map<String, ModePreferences>> {
   ModePreferences of(SleepMode mode) => state[mode.id] ?? ModePreferences.defaultsFor(mode);
 
   void save(String modeId, ModePreferences prefs) => state = {...state, modeId: prefs};
+
+  /// Replaces everything (used when another account signs in).
+  void replaceAll(Map<String, ModePreferences> all) => state = Map.unmodifiable(all);
 }
 
 /// Looks a mode up by id, falling back to the first (Standard) mode.
@@ -41,6 +45,8 @@ class SleepRoutineNotifier extends Notifier<SleepRoutine> {
   SleepRoutine build() => const SleepRoutine();
 
   void apply(SleepRoutine Function(SleepRoutine current) change) => state = change(state);
+
+  void replace(SleepRoutine routine) => state = routine;
 }
 
 /// When the wind-down reminder fires tonight.
@@ -89,42 +95,153 @@ final careContactsProvider =
 
 class CareContactsNotifier extends Notifier<Map<String, List<CareContact>>> {
   @override
-  Map<String, List<CareContact>> build() => const {
-        'elderly': [
-          CareContact(id: 'e1', name: 'Sara', relation: 'Daughter', access: CareAccess.summary, consented: true),
-        ],
-        'baby': [
-          CareContact(id: 'b1', name: 'Omar', relation: 'Second parent', access: CareAccess.full),
-        ],
-        'caretaker': [
-          CareContact(id: 'c1', name: 'Mom', relation: 'Mother', access: CareAccess.full, consented: true),
-          CareContact(id: 'c2', name: 'Grandpa', relation: 'Grandfather', access: CareAccess.alertsOnly),
-        ],
-      };
+  // Every account starts with nobody linked; people are added by invite.
+  Map<String, List<CareContact>> build() => const {};
 
   List<CareContact> of(String modeId) => state[modeId] ?? const [];
 
   /// Adds a pending invite. Sharing starts only after the person accepts.
-  CareContact invite(String modeId, {required String name, required String relation, required CareAccess access}) {
+  CareContact invite(
+    String modeId, {
+    required String name,
+    required String relation,
+    required CareAccess access,
+    Set<CareNotice>? notices,
+  }) {
     final contact = CareContact(
       id: '${modeId}_${DateTime.now().microsecondsSinceEpoch}',
       name: name.trim(),
       relation: relation.trim(),
-      access: access,
+      access: CareAccess.clampFor(modeId, access),
+      notices: notices ?? CareNotice.defaultsFor(modeId),
     );
     state = {...state, modeId: [...of(modeId), contact]};
     return contact;
   }
 
+  /// Caregivers can never be given full physiological data (CR03), so the
+  /// level is limited to what [modeId] allows.
   void setAccess(String modeId, String contactId, CareAccess access) => state = {
         ...state,
-        modeId: [for (final c in of(modeId)) c.id == contactId ? c.copyWith(access: access) : c],
+        modeId: [for (final c in of(modeId)) c.id == contactId ? c.copyWith(access: CareAccess.clampFor(modeId, access)) : c],
       };
+
+  /// Turns one notification on or off for a linked person (UR10).
+  void toggleNotice(String modeId, String contactId, CareNotice notice) => state = {
+        ...state,
+        modeId: [
+          for (final c in of(modeId))
+            if (c.id != contactId)
+              c
+            else
+              c.copyWith(notices: c.notices.contains(notice) ? ({...c.notices}..remove(notice)) : {...c.notices, notice}),
+        ],
+      };
+
+  /// Demo only: stands in for the invited person accepting in their own app.
+  /// Clearly labelled in the UI until the backend sends real invites.
+  void simulateAccept(String modeId, String contactId) => state = {
+        ...state,
+        modeId: [for (final c in of(modeId)) c.id == contactId ? c.copyWith(consented: true) : c],
+      };
+
+  void replaceAll(Map<String, List<CareContact>> all) => state = Map.unmodifiable(all);
 
   void remove(String modeId, String contactId) => state = {
         ...state,
         modeId: [for (final c in of(modeId)) if (c.id != contactId) c],
       };
+}
+
+// ───────────────────────── Mode programs ─────────────────────────
+
+/// Exam dates, training log, shifts, trip, partner, bed-exit limits and the
+/// child's bed setup: what the user entered inside each mode's space.
+final modeProgramsProvider = NotifierProvider<ModeProgramsNotifier, ModePrograms>(ModeProgramsNotifier.new);
+
+class ModeProgramsNotifier extends Notifier<ModePrograms> {
+  @override
+  ModePrograms build() => const ModePrograms();
+
+  void replace(ModePrograms programs) => state = programs;
+
+  String _id() => '${DateTime.now().microsecondsSinceEpoch}';
+
+  // Student
+  void addExam(String title, DateTime date, {bool deadline = false}) {
+    final list = [
+      ...state.exams,
+      ExamEntry(id: _id(), title: title.trim().isEmpty ? (deadline ? 'Deadline' : 'Exam') : title.trim(), date: dayOnly(date), isDeadline: deadline),
+    ]..sort((a, b) => a.date.compareTo(b.date));
+    state = state.copyWith(exams: list);
+  }
+
+  void removeExam(String id) => state = state.copyWith(exams: [for (final e in state.exams) if (e.id != id) e]);
+
+  // Athlete
+  void logTraining({required DateTime date, required String type, required int minutes, required TrainingIntensity intensity}) {
+    final list = [
+      TrainingSession(id: _id(), date: dayOnly(date), type: type, durationMin: minutes, intensity: intensity),
+      ...state.training,
+    ]..sort((a, b) => b.date.compareTo(a.date));
+    state = state.copyWith(training: list);
+  }
+
+  void removeTraining(String id) =>
+      state = state.copyWith(training: [for (final t in state.training) if (t.id != id) t]);
+
+  // Shift worker
+  void setShift(DateTime date, ShiftType type) {
+    final d = dayOnly(date);
+    final list = [for (final s in state.shifts) if (dayOnly(s.date) != d) s, ShiftEntry(d, type)]
+      ..sort((a, b) => a.date.compareTo(b.date));
+    state = state.copyWith(shifts: list);
+  }
+
+  void clearShift(DateTime date) {
+    final d = dayOnly(date);
+    state = state.copyWith(shifts: [for (final s in state.shifts) if (dayOnly(s.date) != d) s]);
+  }
+
+  /// Fills the next [days] days from a repeating pattern (e.g. a rota).
+  void applyPattern(DateTime from, List<ShiftType> pattern, {int days = 14}) {
+    if (pattern.isEmpty) return;
+    final start = dayOnly(from);
+    final end = start.add(Duration(days: days));
+    final kept = [for (final s in state.shifts) if (s.date.isBefore(start) || !s.date.isBefore(end)) s];
+    final list = [
+      ...kept,
+      for (var i = 0; i < days; i++) ShiftEntry(start.add(Duration(days: i)), pattern[i % pattern.length]),
+    ]..sort((a, b) => a.date.compareTo(b.date));
+    state = state.copyWith(shifts: list);
+  }
+
+  // Travel
+  void setTrip(TripPlan trip) => state = state.copyWith(trip: trip);
+  void clearTrip() => state = state.copyWith(clearTrip: true);
+
+  // Event-based suggestions
+  void dismissSuggestion(String key) =>
+      state = state.copyWith(dismissedSuggestions: {...state.dismissedSuggestions, key});
+
+  // Shift: correct how a sleep was classified ("night", "day", "nap"); null = back to detected.
+  void setSleepLabel(DateTime bedtime, String? label) {
+    final labels = {...state.sleepLabels}..remove(sleepKey(bedtime));
+    if (label != null) labels[sleepKey(bedtime)] = label;
+    state = state.copyWith(sleepLabels: labels);
+  }
+
+  // Athlete planner: plan a day ("rest", "easy", "moderate", "hard"); null clears it.
+  void planTraining(DateTime day, String? level) {
+    final plan = {...state.plannedTraining}..remove(dayKey(day));
+    if (level != null) plan[dayKey(day)] = level;
+    state = state.copyWith(plannedTraining: plan);
+  }
+
+  // Couple / Elderly / Baby
+  void updateCouple(CouplePlan Function(CouplePlan c) change) => state = state.copyWith(couple: change(state.couple));
+  void updateElderly(ElderlyPlan Function(ElderlyPlan e) change) => state = state.copyWith(elderly: change(state.elderly));
+  void updateBaby(BabyPlan Function(BabyPlan b) change) => state = state.copyWith(baby: change(state.baby));
 }
 
 // ───────────────────────── Actions ─────────────────────────

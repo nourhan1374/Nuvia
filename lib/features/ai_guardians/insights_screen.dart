@@ -12,6 +12,7 @@ import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/sensor_chart.dart';
 import '../../core/widgets/night_charts.dart';
+import '../personalization/widgets/programs/mode_program_panel.dart';
 import 'widgets/ai_orb.dart';
 import 'widgets/journal_sheet.dart';
 
@@ -155,18 +156,24 @@ class _GuardiansTab extends StatelessWidget {
 }
 
 /// Recommendations and the 7-day plan.
-class _PlanTab extends StatelessWidget {
+class _PlanTab extends ConsumerWidget {
   const _PlanTab();
 
   @override
-  Widget build(BuildContext context) {
-    return const Column(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(activeModeProvider);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader('Recommendations'),
-        _RecommendationCarousel(),
-        SectionHeader('Your 7-day plan'),
-        _PlanCard(),
+        // SR18: the active personalization mode changes the recommendations.
+        if (mode.id != 'doctor') ...[
+          const SectionHeader('For your mode'),
+          ModeRecommendationsCard(mode: mode),
+        ],
+        const SectionHeader('Recommendations'),
+        const _RecommendationCarousel(),
+        const SectionHeader('Your 7-day plan'),
+        const _PlanCard(),
       ],
     );
   }
