@@ -36,6 +36,17 @@ final Map<String, List<_Metric>> _metrics = {
   ],
 };
 
+/// Short chip names. The shared names are long for a chip, and the air
+/// sensor's ("Asthma detected") reads like a diagnosis, which the app must
+/// never claim (it measures TVOC and eCO₂ only).
+const _chipLabels = {
+  'ADXL355': 'Heart & breathing',
+  'FSR': 'Body pressure',
+  'INMP441': 'Sound',
+  'SHT31': 'Climate',
+  'SGP30': 'Air quality',
+};
+
 class SensorTrendCard extends StatefulWidget {
   const SensorTrendCard({super.key, required this.nights});
   final List<SleepNight> nights;
@@ -136,30 +147,36 @@ class _SensorChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Pressable(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: selected ? info.color.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.05),
-          border: Border.all(
-            color: selected ? info.color.withValues(alpha: 0.6) : Colors.white.withValues(alpha: 0.06),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(info.icon, size: 16, color: selected ? info.color : AppColors.textLow),
-            const SizedBox(width: 6),
-            Text(
-              info.name,
-              style: AppText.body(12, color: selected ? AppColors.textHi : AppColors.textLow, weight: FontWeight.w700),
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: _chipLabels[info.part] ?? info.name,
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          margin: const EdgeInsets.only(right: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            color: selected ? info.color.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.05),
+            border: Border.all(
+              color: selected ? info.color.withValues(alpha: 0.6) : Colors.white.withValues(alpha: 0.06),
             ),
-          ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(info.icon, size: 16, color: selected ? info.color : AppColors.textLow),
+              const SizedBox(width: 6),
+              Text(
+                _chipLabels[info.part] ?? info.name,
+                style: AppText.body(12, color: selected ? AppColors.textHi : AppColors.textLow, weight: FontWeight.w700),
+              ),
+            ],
+          ),
         ),
       ),
     );

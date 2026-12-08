@@ -20,16 +20,19 @@ import '../../../core/widgets/glass_card.dart';
 /// Files download on the web and open the share sheet on phones.
 ///
 /// [range] starts on the History view the user came from:
-/// 0 last night, 1 seven days, 2 thirty days.
-Future<void> showExportSheet(BuildContext context, {int range = 1}) =>
-    showNuviaSheet<void>(context, builder: (_) => _ExportSheet(host: context, initialRange: range));
+/// 0 one night, 1 seven days, 2 thirty days.
+/// [night] is the night the Day view shows (0 = last night); "one night"
+/// exports that night, not always the latest.
+Future<void> showExportSheet(BuildContext context, {int range = 1, int night = 0}) =>
+    showNuviaSheet<void>(context, builder: (_) => _ExportSheet(host: context, initialRange: range, night: night));
 
 class _ExportSheet extends ConsumerStatefulWidget {
-  const _ExportSheet({required this.host, required this.initialRange});
+  const _ExportSheet({required this.host, required this.initialRange, required this.night});
 
   /// The screen that opened the sheet: the CSV preview opens from it.
   final BuildContext host;
   final int initialRange;
+  final int night;
 
   @override
   ConsumerState<_ExportSheet> createState() => _ExportSheetState();
@@ -50,10 +53,34 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
     (Icons.medical_services_rounded, 'Send to doctor', 'Appears on their NUVIA dashboard', AppColors.sky),
   ];
   static const _actions = ['Create PDF', 'Create CSV', 'Send to doctor'];
-  static const _rangeLabels = ['Last night', 'Last 7 days', 'Last 30 days'];
-  static const _rangeFiles = ['sleep-last-night', 'sleep-7-days', 'sleep-30-days'];
 
-  List<SleepNight> get _nights => ref.read(historyProvider).take(const [1, 7, 30][_range]).toList();
+  /// The night shown in the Day view, kept inside the recorded range.
+  int get _night {
+    final count = ref.read(historyProvider).length;
+    return count == 0 ? 0 : widget.night.clamp(0, count - 1);
+  }
+
+  bool get _olderNight => _night > 0;
+
+  List<SleepNight> get _nights {
+    final all = ref.read(historyProvider);
+    if (_range == 0) return all.isEmpty ? const [] : [all[_night]];
+    return all.take(const [1, 7, 30][_range]).toList();
+  }
+
+  /// "Last night", or the date when an older night is open: "Night of Tue 3 Dec".
+  String get _rangeLabel {
+    if (_range == 0 && _olderNight) {
+      final d = ref.read(historyProvider)[_night].date;
+      return 'Night of ${weekdayShort[d.weekday - 1]} ${d.day} ${monthShort[d.month - 1]}';
+    }
+    return const ['Last night', 'Last 7 days', 'Last 30 days'][_range];
+  }
+
+  String get _rangeFile {
+    if (_range == 0 && _olderNight) return 'sleep-night-${isoDate(ref.read(historyProvider)[_night].date)}';
+    return const ['sleep-last-night', 'sleep-7-days', 'sleep-30-days'][_range];
+  }
 
   Future<void> _go() async {
     setState(() => _error = null);
@@ -67,10 +94,10 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
         return _deliver(
           () => sleepReportPdf(
             name: '${user.firstName} ${user.lastName}'.trim(),
-            rangeLabel: _rangeLabels[_range],
+            rangeLabel: _rangeLabel,
             nights: _nights,
           ),
-          fileName: datedFileName(_rangeFiles[_range], 'pdf'),
+          fileName: datedFileName(_rangeFile, 'pdf'),
           mimeType: 'application/pdf',
         );
     }
@@ -103,7 +130,7 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
   Future<void> _exportCsv() async {
     final raw = _csvDetail == 1;
     final csv = raw ? SleepCsv.raw(_nights) : SleepCsv.summary(_nights);
-    final name = csvFileName('${_rangeFiles[_range]}${raw ? '-raw' : ''}');
+    final name = csvFileName('$_rangeFile${raw ? '-raw' : ''}');
     final host = widget.host;
     Navigator.pop(context); // close this sheet, then show the file
     if (host.mounted) await showCsvSheet(host, fileName: name, csv: csv);
@@ -141,9 +168,9 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
       await ref.read(sharedReportsProvider.notifier).send(
             patientName: name.isEmpty ? 'NUVIA user' : name,
             patientEmail: user.email,
-            rangeLabel: _rangeLabels[_range],
+            rangeLabel: _rangeLabel,
             nights: _nights,
-            fileName: csvFileName(_rangeFiles[_range]),
+            fileName: csvFileName(_rangeFile),
           );
     } catch (_) {
       if (!mounted) return;
@@ -184,7 +211,7 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
           Text('Export your sleep', style: AppText.display(20)),
           const SizedBox(height: 14),
           SegmentedPill(
-            options: const ['Last night', '7 days', '30 days'],
+            options: [_olderNight ? 'This night' : 'Last night', '7 days', '30 days'],
             index: _range,
             onChanged: (i) => setState(() => _range = i),
           ),
@@ -295,8 +322,8 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
         const SizedBox(height: 6),
         Text(
           toDoctor
-              ? '${_rangeLabels[_range]} is now on their NUVIA dashboard.'
-              : _doneNote ?? '${_formats[_format].$2}, ${_rangeLabels[_range].toLowerCase()}',
+              ? '$_rangeLabel is now on their NUVIA dashboard.'
+              : _doneNote ?? '${_formats[_format].$2}, ${_rangeLabel.toLowerCase()}',
           textAlign: TextAlign.center,
           style: AppText.body(14),
         ),

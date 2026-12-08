@@ -9,9 +9,12 @@ import '../../../core/widgets/glass_card.dart';
 /// Month calendar where each night glows by its score. Cells pop in with a
 /// diagonal wave; tapping a night opens its daily report.
 class CalendarHeatmap extends StatefulWidget {
-  const CalendarHeatmap({super.key, required this.nights, required this.onSelect});
+  const CalendarHeatmap({super.key, required this.nights, required this.onSelect, this.selected});
   final List<SleepNight> nights; // index 0 = last night
   final ValueChanged<int> onSelect;
+
+  /// The night open in the Day view (same indexing), outlined in white.
+  final int? selected;
 
   @override
   State<CalendarHeatmap> createState() => _CalendarHeatmapState();
@@ -90,22 +93,34 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> with SingleTickerProv
     final t = Curves.easeOutBack.transform(Interval(start, (start + 0.4).clamp(0.0, 1.0).toDouble()).transform(_c.value));
     final color = AppColors.score(n.score);
     final originalIndex = shown.length - 1 - i; // back to "0 = last night"
+    final isSelected = originalIndex == widget.selected;
+    final d = n.date;
     return AspectRatio(
       aspectRatio: 1,
       child: Padding(
         padding: const EdgeInsets.all(3),
         child: Transform.scale(
           scale: t,
-          child: Pressable(
-            onTap: () => widget.onSelect(originalIndex),
-            child: Container(
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                color: color.withValues(alpha: 0.18 + 0.6 * ((n.score - 45) / 55).clamp(0.0, 1.0)),
-                boxShadow: n.score >= 85 ? [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 10)] : null,
+          child: Semantics(
+            button: true,
+            selected: isSelected,
+            label: '${weekdayLong[d.weekday - 1]} ${d.day} ${monthShort[d.month - 1]}, score ${n.score}. Open report.',
+            excludeSemantics: true,
+            child: Pressable(
+              onTap: () => widget.onSelect(originalIndex),
+              child: Container(
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: color.withValues(alpha: 0.18 + 0.6 * ((n.score - 45) / 55).clamp(0.0, 1.0)),
+                  border: isSelected ? Border.all(color: Colors.white, width: 2) : null,
+                  boxShadow: n.score >= 85 ? [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 10)] : null,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('${d.day}', style: AppText.body(11.5, color: Colors.white, weight: FontWeight.w800)),
+                ),
               ),
-              child: Text('${n.date.day}', style: AppText.body(11.5, color: Colors.white, weight: FontWeight.w800)),
             ),
           ),
         ),
