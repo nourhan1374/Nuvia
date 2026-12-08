@@ -38,6 +38,7 @@ class _Account {
           'phone': profile.phone,
           'heightCm': profile.heightCm,
           'weightKg': profile.weightKg,
+          'gender': profile.gender?.name,
           'role': profile.role.name,
         },
         'devices': [
@@ -62,6 +63,7 @@ class _Account {
         phone: p['phone'] as String? ?? '',
         heightCm: (p['heightCm'] as num?)?.toInt() ?? 170,
         weightKg: (p['weightKg'] as num?)?.toInt() ?? 65,
+        gender: Gender.fromName(p['gender'] as String?),
         role: p['role'] == UserRole.doctor.name ? UserRole.doctor : UserRole.user,
       ),
     );

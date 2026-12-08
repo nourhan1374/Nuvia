@@ -155,6 +155,11 @@ class ProfileScreen extends ConsumerWidget {
                           onTap: edit,
                         ),
                         _InfoRow(
+                          icon: user.gender == Gender.female ? Icons.female_rounded : Icons.male_rounded,
+                          label: 'Gender',
+                          value: user.gender?.label ?? 'Not set',
+                        ),
+                        _InfoRow(
                           icon: Icons.cake_rounded,
                           label: 'Birth date',
                           value: user.birthDate == null ? 'Not set' : formatBirthDate(user.birthDate!),

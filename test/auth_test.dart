@@ -128,24 +128,34 @@ void main() {
     });
 
     test('phone field: digits only, country code is a fixed prefix', () {
-      // country code + number = 11 digits
-      expect(validatePhoneDigits('101234567', dialCode: '+20'), isNull); // 2 + 9
-      expect(validatePhoneDigits('1012345678', dialCode: '+20'), isNotNull); // 2 + 10 = 12
-      expect(validatePhoneDigits('10123456', dialCode: '+20'), isNotNull); // 2 + 8 = 10
-      expect(validatePhoneDigits('51234567', dialCode: '+966'), isNull); // 3 + 8
-      expect(validatePhoneDigits('01012345678'), isNull); // no country code: all 11
+      // always 10 digits after the country code
+      expect(validatePhoneDigits('1012345678', dialCode: '+20'), isNull); // +20 + 10
+      expect(validatePhoneDigits('101234567', dialCode: '+20'), isNotNull); // only 9
+      expect(validatePhoneDigits('10123456789', dialCode: '+20'), isNotNull); // 11
+      expect(validatePhoneDigits('0101234567', dialCode: '+20'), isNotNull); // leading 0
+      expect(validatePhoneDigits('5012345678', dialCode: '+966'), isNull); // +966 + 10
+      expect(validatePhoneDigits('5551234567', dialCode: '+1876'), isNull); // long code, still 10
+      expect(validatePhoneDigits('0555123456'), isNull); // no country code: 10 digits
       expect(validatePhoneDigits(''), isNotNull);
       expect(validatePhoneDigits('+20101234567', dialCode: '+20'), isNotNull); // no + or symbols
-      expect(validatePhoneDigits('101-23456', dialCode: '+20'), isNotNull);
-      expect(phoneDigitsAfterCode('+20'), 9);
-      expect(phoneDigitsAfterCode('+1876'), 7);
-      expect(phoneDigitsAfterCode(null), 11);
+      expect(validatePhoneDigits('101-234567', dialCode: '+20'), isNotNull);
+      expect(phoneDigitsAfterCode('+20'), 10);
+      expect(phoneDigitsAfterCode('+1876'), 10);
+      expect(phoneDigitsAfterCode(null), 10);
       expect(dialPrefixFor('Egyptian'), '+20 ');
       expect(dialPrefixFor('Other'), isNull);
       expect(buildPhone('01012345678', 'Egyptian'), '+201012345678');
       expect(buildPhone('1012345678', 'Egyptian'), '+201012345678');
       expect(buildPhone('0555123456', 'Other'), '0555123456');
       expect(localPhone('+201012345678', 'Egyptian'), '1012345678');
+    });
+
+    test('gender', () {
+      expect(validateGender(null), isNotNull);
+      expect(validateGender(Gender.female), isNull);
+      expect(Gender.fromName('male'), Gender.male);
+      expect(Gender.fromName(null), isNull);
+      expect(UserProfile.empty.copyWith(gender: Gender.male).gender, Gender.male);
     });
 
     test('initials', () {

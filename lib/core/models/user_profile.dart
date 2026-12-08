@@ -12,6 +12,23 @@ int ageFromBirthDate(DateTime birth, {DateTime? today}) {
 /// * [doctor] – a clinician: only the doctor dashboard, never their own sleep.
 enum UserRole { user, doctor }
 
+/// Picked by the user at sign-up.
+enum Gender {
+  male('Male'),
+  female('Female');
+
+  const Gender(this.label);
+  final String label;
+
+  /// Reads a stored value ("male" / "female"); null when missing or unknown.
+  static Gender? fromName(String? name) {
+    for (final g in Gender.values) {
+      if (g.name == name) return g;
+    }
+    return null;
+  }
+}
+
 class UserProfile {
   const UserProfile({
     required this.firstName,
@@ -22,6 +39,7 @@ class UserProfile {
     required this.phone,
     required this.heightCm,
     required this.weightKg,
+    this.gender,
     this.role = UserRole.user,
   });
 
@@ -48,6 +66,9 @@ class UserProfile {
   final String phone;
   final int heightCm;
   final int weightKg;
+
+  /// Null for doctors and for accounts made before gender was asked.
+  final Gender? gender;
   final UserRole role;
 
   bool get isDoctor => role == UserRole.doctor;
@@ -74,6 +95,7 @@ class UserProfile {
     String? phone,
     int? heightCm,
     int? weightKg,
+    Gender? gender,
     UserRole? role,
   }) =>
       UserProfile(
@@ -85,6 +107,7 @@ class UserProfile {
         phone: phone ?? this.phone,
         heightCm: heightCm ?? this.heightCm,
         weightKg: weightKg ?? this.weightKg,
+        gender: gender ?? this.gender,
         role: role ?? this.role,
       );
 }

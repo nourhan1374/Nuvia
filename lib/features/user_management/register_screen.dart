@@ -48,6 +48,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   int _height = 168;
   int _weight = 62;
   DateTime? _birthDate;
+  Gender? _gender;
   String? _modeId;
   UserRole _role = UserRole.user;
   bool _consent = false;
@@ -149,6 +150,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             phone: buildPhone(_phone.text, _nationality.text.trim()),
             heightCm: _height,
             weightKg: _weight,
+            gender: _gender,
           );
     final result = await ref.read(authServiceProvider).register(
           email: _email.text,
@@ -417,6 +419,40 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       validator: (v) => validateName(v, label: 'last name'),
                     ),
                     const SizedBox(height: 14),
+                    FormField<Gender>(
+                      initialValue: _gender,
+                      validator: validateGender,
+                      builder: (field) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Gender', style: AppText.body(13, weight: FontWeight.w700)),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              for (final g in Gender.values) ...[
+                                if (g != Gender.values.first) const SizedBox(width: 12),
+                                Expanded(
+                                  child: _GenderOption(
+                                    gender: g,
+                                    selected: _gender == g,
+                                    onTap: () {
+                                      FocusScope.of(context).unfocus();
+                                      setState(() => _gender = g);
+                                      field.didChange(g);
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          if (field.hasError) ...[
+                            const SizedBox(height: 6),
+                            Text(field.errorText!, style: AppText.body(11.5, color: AppColors.coral)),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     NuviaTextField(
                       controller: _birth,
                       label: 'Birth date',
@@ -612,6 +648,58 @@ class _RoleCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(subtitle, style: AppText.body(11.5)),
         ],
+      ),
+    );
+  }
+}
+
+/// One "Male" / "Female" choice on the profile step.
+class _GenderOption extends StatelessWidget {
+  const _GenderOption({required this.gender, required this.selected, required this.onTap});
+
+  final Gender gender;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          color: Colors.white.withValues(alpha: selected ? 0.10 : 0.04),
+          border: Border.all(color: selected ? AppColors.lavender : Colors.white.withValues(alpha: 0.12)),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              gender == Gender.male ? Icons.male_rounded : Icons.female_rounded,
+              color: selected ? AppColors.teal : AppColors.textLow,
+              size: 22,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                gender.label,
+                style: AppText.body(14, color: selected ? AppColors.textHi : AppColors.textMid, weight: FontWeight.w700),
+              ),
+            ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: selected ? AppColors.aurora : null,
+                border: Border.all(color: selected ? Colors.transparent : AppColors.textLow),
+              ),
+              child: selected ? const Icon(Icons.check_rounded, size: 12, color: Colors.white) : null,
+            ),
+          ],
+        ),
       ),
     );
   }

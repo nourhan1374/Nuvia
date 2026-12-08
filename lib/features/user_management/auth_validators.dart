@@ -18,7 +18,7 @@ final RegExp _emailRe = RegExp(
   r'^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$',
 );
 final RegExp _nameRe = RegExp(r"^\p{L}[\p{L}\s'-]*$", unicode: true);
-final RegExp _phoneRe = RegExp(r'^\+?[0-9]{8,15}$');
+final RegExp _phoneRe = RegExp(r'^\+?[0-9]{10,15}$');
 
 /// Email fields never hold capital letters: anything typed or pasted in
 /// uppercase is turned into lowercase as you type.
@@ -107,28 +107,34 @@ String? validatePhone(String? v) {
   return null;
 }
 
-/// Total digits in a phone number, country code included ("+20" + 9 = 11).
-const int kPhoneTotalDigits = 11;
+/// Digits the user types after the country code: always 10
+/// ("+20" + 1012345678, "+966" + 5012345678).
+const int kPhoneDigits = 10;
 
-/// How many digits go after [dialCode] so the whole number has
-/// [kPhoneTotalDigits] digits ("+20" -> 9, "+966" -> 8, no code -> 11).
-int phoneDigitsAfterCode(String? dialCode) =>
-    kPhoneTotalDigits - (dialCode ?? '').replaceAll(RegExp(r'[^0-9]'), '').length;
+/// How many digits go after [dialCode]. The same for every country:
+/// [kPhoneDigits], whatever the length of the code.
+int phoneDigitsAfterCode(String? dialCode) => kPhoneDigits;
 
 /// The phone field takes digits only (the country code is a fixed prefix).
-/// Code + number must be exactly [kPhoneTotalDigits] digits.
+/// Exactly [kPhoneDigits] digits must follow the country code, and the
+/// local leading 0 is left out ("+20 1012345678", not "+20 01012345678").
 String? validatePhoneDigits(String? v, {String? dialCode}) {
   final d = (v ?? '').trim();
   if (d.isEmpty) return 'Please enter your phone number';
   if (!RegExp(r'^[0-9]+$').hasMatch(d)) return 'Use numbers only';
-  final need = phoneDigitsAfterCode(dialCode);
-  if (d.length != need) {
+  if (dialCode != null && d.startsWith('0')) {
+    return 'Leave out the first 0: enter the $kPhoneDigits numbers after $dialCode';
+  }
+  if (d.length != kPhoneDigits) {
     return dialCode == null
-        ? 'Phone number must be $need numbers'
-        : 'Enter $need numbers after $dialCode ($kPhoneTotalDigits with the country code)';
+        ? 'Phone number must be $kPhoneDigits numbers'
+        : 'Enter $kPhoneDigits numbers after $dialCode';
   }
   return null;
 }
+
+/// Gender has to be picked at sign-up.
+String? validateGender(Gender? g) => g == null ? 'Please choose your gender' : null;
 
 String? validateRequired(String? v, String message) => (v ?? '').trim().isEmpty ? message : null;
 
