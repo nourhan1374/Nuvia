@@ -82,6 +82,17 @@ void main() {
       expect(r.trendOf(6), Trend.lower);
     });
 
+    test('usual range never goes below zero (no "usual -4–37" snores)', () {
+      final r = UsualRange.of([2, 30, 5, 25, 3, 28, 4], minSpread: 3);
+      expect(r.median - kUsualWidth * r.spread, lessThan(0));
+      expect(r.low, 0);
+      for (var i = 0; i < nights.length; i++) {
+        for (final row in baselineFor(nights, i).rows) {
+          expect(row.range.low, greaterThanOrEqualTo(0), reason: '${row.metric.id} on night $i');
+        }
+      }
+    });
+
     test('a later bedtime across midnight counts as later, not earlier', () {
       final history = [
         _night(DateTime(2026, 12, 8, 1, 30)), // tonight: 01:30

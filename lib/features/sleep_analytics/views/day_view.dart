@@ -182,8 +182,8 @@ class NightReport extends StatelessWidget {
             Text('Sound & snoring', style: AppText.display(16)),
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [
-              ChipTag('${night.snoreEvents} snores', color: AppColors.mic),
-              ChipTag('${night.coughEvents} coughs', color: AppColors.pink),
+              ChipTag('${night.snoreEvents} ${night.snoreEvents == 1 ? 'snore' : 'snores'}', color: AppColors.mic),
+              ChipTag('${night.coughEvents} ${night.coughEvents == 1 ? 'cough' : 'coughs'}', color: AppColors.pink),
               ChipTag('avg ${night.soundAvg.round()} dB', color: AppColors.lavender),
             ]),
             const SizedBox(height: 12),
