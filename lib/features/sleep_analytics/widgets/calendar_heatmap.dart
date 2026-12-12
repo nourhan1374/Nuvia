@@ -34,10 +34,17 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> with SingleTickerProv
   Widget build(BuildContext context) {
     if (widget.nights.isEmpty) return const SizedBox.shrink();
     final count = widget.nights.length.clamp(0, 35);
-    final shown = widget.nights.take(count).toList().reversed.toList(); // oldest first
-    final first = shown.first.date;
+    // Each night goes in the cell for its own date, so a night with no
+    // recording leaves a gap instead of shifting later dates. Days are
+    // counted in UTC so a daylight-saving change can't skip or repeat one.
+    final first = widget.nights[count - 1].date; // oldest shown
+    int dayOf(DateTime d) =>
+        DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(first.year, first.month, first.day)).inDays;
+    final byDay = <int, int>{
+      for (var i = count - 1; i >= 0; i--) dayOf(widget.nights[i].date): i, // day → history index
+    };
     final lead = first.weekday - 1; // Monday-first grid
-    final cells = lead + shown.length;
+    final cells = lead + byDay.keys.fold(0, (a, b) => b > a ? b : a) + 1;
     final rows = (cells / 7).ceil();
     return Column(
       children: [
@@ -56,43 +63,51 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> with SingleTickerProv
                 Row(
                   children: [
                     for (var col = 0; col < 7; col++)
-                      Expanded(child: _cell(r * 7 + col - lead, shown, r + col)),
+                      Expanded(child: _cell(byDay[r * 7 + col - lead], r + col)),
                   ],
                 ),
             ],
           ),
         ),
         const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Text('Restless', style: AppText.body(11, color: AppColors.textLow)),
-            const SizedBox(width: 6),
-            for (final s in [50, 62, 75, 88])
-              Container(
-                width: 14,
-                height: 14,
-                margin: const EdgeInsets.symmetric(horizontal: 2),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(4),
-                  color: AppColors.score(s).withValues(alpha: 0.75),
-                ),
-              ),
-            const SizedBox(width: 6),
-            Text('Great', style: AppText.body(11, color: AppColors.textLow)),
-          ],
+        Align(
+          alignment: Alignment.centerRight,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Restless', style: AppText.body(11, color: AppColors.textLow)),
+                const SizedBox(width: 6),
+                for (final s in [50, 62, 75, 88])
+                  Container(
+                    width: 14,
+                    height: 14,
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(4),
+                      color: AppColors.score(s).withValues(alpha: 0.75),
+                    ),
+                  ),
+                const SizedBox(width: 6),
+                Text('Great', style: AppText.body(11, color: AppColors.textLow)),
+              ],
+            ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _cell(int i, List<SleepNight> shown, int diag) {
-    if (i < 0 || i >= shown.length) return const AspectRatio(aspectRatio: 1, child: SizedBox());
-    final n = shown[i];
+  /// [index] is the night's place in the history (0 = last night), or null
+  /// for a day without a recorded night.
+  Widget _cell(int? index, int diag) {
+    if (index == null) return const AspectRatio(aspectRatio: 1, child: SizedBox());
+    final n = widget.nights[index];
     final start = (diag / 12).clamp(0.0, 0.6).toDouble();
     final t = Curves.easeOutBack.transform(Interval(start, (start + 0.4).clamp(0.0, 1.0).toDouble()).transform(_c.value));
     final color = AppColors.score(n.score);
-    final originalIndex = shown.length - 1 - i; // back to "0 = last night"
+    final originalIndex = index;
     final isSelected = originalIndex == widget.selected;
     final d = n.date;
     return AspectRatio(

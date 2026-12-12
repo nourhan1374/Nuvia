@@ -85,7 +85,9 @@ class _PeriodViewState extends ConsumerState<PeriodView> {
                     Row(
                       children: [
                         Expanded(child: Text('Your month', style: AppText.display(16))),
-                        Text(range, style: AppText.body(12.5, color: Colors.white)),
+                        Flexible(
+                          child: Text(range, overflow: TextOverflow.ellipsis, style: AppText.body(12.5, color: Colors.white)),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),

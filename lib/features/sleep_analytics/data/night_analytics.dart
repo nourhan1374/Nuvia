@@ -98,7 +98,9 @@ class UsualRange {
   final double median;
   final double spread;
 
-  double get low => median - kUsualWidth * spread;
+  /// Never below zero: every reading compared here (counts, minutes, rates,
+  /// clock times on the evening axis) is zero or more.
+  double get low => math.max(0, median - kUsualWidth * spread);
   double get high => median + kUsualWidth * spread;
 
   Trend trendOf(double x) => x > high

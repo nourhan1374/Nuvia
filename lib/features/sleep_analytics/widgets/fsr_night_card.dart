@@ -75,11 +75,11 @@ class _BalanceBar extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text('Left $leftPct%', style: valueStyle),
-            const Spacer(),
+            Expanded(child: Text('Left $leftPct%', overflow: TextOverflow.ellipsis, style: valueStyle)),
             Text('BALANCE', style: AppText.label),
-            const Spacer(),
-            Text('Right ${100 - leftPct}%', style: valueStyle),
+            Expanded(
+              child: Text('Right ${100 - leftPct}%', textAlign: TextAlign.end, overflow: TextOverflow.ellipsis, style: valueStyle),
+            ),
           ],
         ),
         const SizedBox(height: 8),

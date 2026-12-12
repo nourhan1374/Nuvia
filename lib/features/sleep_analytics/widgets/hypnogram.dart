@@ -193,22 +193,29 @@ class StageShareBar extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              // Each legend item gets a quarter at most and shrinks to fit on
+              // narrow phones or with large system text.
               for (final s in stages)
-                Column(
-                  children: [
-                    Row(children: [
-                      Container(width: 8, height: 8, decoration: BoxDecoration(color: stageColor(s), shape: BoxShape.circle)),
-                      const SizedBox(width: 5),
-                      Text(s.label, style: AppText.body(11.5, weight: FontWeight.w700)),
-                    ]),
-                    const SizedBox(height: 2),
-                    Text(
-                      minutes == null ? '${((share[s] ?? 0) * 100).round()}%' : '${minutes![s]!.round()}m',
-                      style: AppText.display(14, color: AppColors.textHi),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      children: [
+                        Row(children: [
+                          Container(width: 8, height: 8, decoration: BoxDecoration(color: stageColor(s), shape: BoxShape.circle)),
+                          const SizedBox(width: 5),
+                          Text(s.label, style: AppText.body(11.5, weight: FontWeight.w700)),
+                        ]),
+                        const SizedBox(height: 2),
+                        Text(
+                          minutes == null ? '${((share[s] ?? 0) * 100).round()}%' : '${minutes![s]!.round()}m',
+                          style: AppText.display(14, color: AppColors.textHi),
+                        ),
+                        if (minutes != null)
+                          Text('${((share[s] ?? 0) * 100).round()}%', style: AppText.body(11, color: AppColors.textLow)),
+                      ],
                     ),
-                    if (minutes != null)
-                      Text('${((share[s] ?? 0) * 100).round()}%', style: AppText.body(11, color: AppColors.textLow)),
-                  ],
+                  ),
                 ),
             ],
           ),
