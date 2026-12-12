@@ -25,6 +25,7 @@ class TrainingSession {
     required this.type,
     required this.durationMin,
     required this.intensity,
+    this.demo = false,
   });
   final String id;
   final DateTime date;
@@ -32,12 +33,32 @@ class TrainingSession {
   final int durationMin;
   final TrainingIntensity intensity;
 
+  /// A sample session added with "Add a sample week" (DEMO ONLY), shown with a
+  /// label and removable in one tap, so it is never mistaken for real training.
+  final bool demo;
+
+  TrainingSession copyWith({DateTime? date, String? type, int? durationMin, TrainingIntensity? intensity}) =>
+      TrainingSession(
+        id: id,
+        date: date ?? this.date,
+        type: type ?? this.type,
+        durationMin: durationMin ?? this.durationMin,
+        intensity: intensity ?? this.intensity,
+        demo: demo,
+      );
+
   double get load => durationMin * intensity.factor;
 
   static const types = ['Running', 'Gym', 'Football', 'Swimming', 'Cycling', 'Other'];
 
-  Map<String, Object?> toJson() =>
-      {'id': id, 'date': isoDay(date), 'type': type, 'durationMin': durationMin, 'intensity': intensity.name};
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'date': isoDay(date),
+        'type': type,
+        'durationMin': durationMin,
+        'intensity': intensity.name,
+        if (demo) 'demo': true,
+      };
   static TrainingSession? fromJson(Map<String, dynamic> j) {
     final d = parseDate(j['date']);
     final m = j['durationMin'];
@@ -49,6 +70,7 @@ class TrainingSession {
       durationMin: m.toInt(),
       intensity: TrainingIntensity.values
           .firstWhere((i) => i.name == j['intensity'], orElse: () => TrainingIntensity.moderate),
+      demo: j['demo'] == true,
     );
   }
 }

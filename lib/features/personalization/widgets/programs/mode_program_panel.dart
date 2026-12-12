@@ -12,7 +12,7 @@ import 'baby_panel.dart';
 import 'couple_panel.dart';
 import 'elderly_panel.dart';
 import 'shift_panel.dart';
-import 'standard_caretaker_panels.dart';
+import 'caretaker_panel.dart';
 import 'student_panel.dart';
 import 'travel_panel.dart';
 
@@ -42,7 +42,7 @@ class ModeIdentity {
           const ModeIdentity('Nursery', "Your child's bed, wakings and your own rest", 'FOR YOUR FAMILY TONIGHT'),
         'caretaker' =>
           const ModeIdentity('Care circle', 'The people you look after, with their consent', 'WORTH A CHECK-IN'),
-        _ => const ModeIdentity('Sleep balance', 'Your week against your goal', 'FOR YOU TONIGHT'),
+        _ => const ModeIdentity('Your tools', 'What this mode adds to NUVIA', 'FOR YOU TONIGHT'),
       };
 }
 
@@ -62,7 +62,7 @@ class ModeProgramPanel extends StatelessWidget {
         'elderly' => ElderlyPanel(mode: mode),
         'baby' => BabyPanel(mode: mode),
         'caretaker' => CaretakerPanel(mode: mode),
-        _ => StandardPanel(mode: mode),
+        _ => const SizedBox.shrink(),
       };
 }
 

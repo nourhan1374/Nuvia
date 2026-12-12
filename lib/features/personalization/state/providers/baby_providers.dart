@@ -16,18 +16,26 @@ import 'shared_providers.dart';
 final childHistoryProvider = Provider<List<SleepNight>>((ref) => MockRepository.childNights(7));
 
 final childNightProvider = Provider<ChildNight?>((ref) {
-  if (!ref.watch(modeProgramsProvider).baby.setupComplete) return null; // MR27
-  final nights = ref.watch(childHistoryProvider);
-  return nights.isEmpty ? null : childNightOf(nights.first);
+  final nights = ref.watch(childNightsProvider);
+  return nights.isEmpty ? null : nights.first;
 });
 
-/// MR28: wakings and bed exits the parent is told about.
-final babyNoticesProvider = Provider<List<ModeNotice>>((ref) {
+/// The child's last nights, newest first. Empty until the bed setup is
+/// complete (MR27).
+final childNightsProvider = Provider<List<ChildNight>>((ref) {
+  if (!ref.watch(modeProgramsProvider).baby.setupComplete) return const [];
+  return [for (final n in ref.watch(childHistoryProvider)) childNightOf(n)];
+});
+
+/// MR28: wakings and bed exits the parent is told about, for last night.
+final babyNoticesProvider = Provider<List<ModeNotice>>((ref) => ref.watch(babyNoticesForNightProvider(0)));
+
+/// The same for night [index] (0 = last night).
+final babyNoticesForNightProvider = Provider.family<List<ModeNotice>, int>((ref, index) {
   final plan = ref.watch(modeProgramsProvider).baby;
-  final nights = ref.watch(childHistoryProvider);
-  if (!plan.setupComplete || nights.isEmpty) return const [];
-  final night = nights.first;
-  final child = childNightOf(night);
+  final nights = ref.watch(childNightsProvider);
+  if (index < 0 || index >= nights.length) return const [];
+  final child = nights[index];
   final s = ref.watch(scheduleProvider);
   final quiet = modeSettingOn(ref, 'baby', 'Quiet-hours alerts');
   final second = [
@@ -41,18 +49,23 @@ final babyNoticesProvider = Provider<List<ModeNotice>>((ref) {
   }
 
   final name = plan.childName.trim();
-  final exitTimes = bedExitsOf(night).map((e) => e.leftAt).toSet();
   return [
     for (final t in child.wakeTimes)
       ModeNotice(
         at: t,
-        title: exitTimes.contains(t) ? '$name left the bed' : '$name woke up',
+        title: child.exitTimes.contains(t) ? '$name left the bed' : '$name woke up',
         body: 'At ${hhmm(t)} on their own bed.',
         recipients: ['You', ...second],
-        heldReason: held(t, exitTimes.contains(t) ? plan.notifyBedExits : plan.notifyWakings),
+        heldReason: held(t, child.exitTimes.contains(t) ? plan.notifyBedExits : plan.notifyWakings),
       ),
   ];
 });
+
+/// MR29: the parent's own wake-ups on each of the last 7 nights, newest first.
+final parentWeekProvider = Provider<List<(DateTime, int)>>((ref) => [
+      for (final n in ref.watch(baselineHistoryProvider).take(7))
+        (DateTime(n.date.year, n.date.month, n.date.day), wakeUpsOf(n)),
+    ]);
 
 final parentDisruptionProvider = Provider<ParentDisruption>(
   (ref) => parentDisruption(ref.watch(baselineHistoryProvider), ref.watch(personalBaselineProvider)),

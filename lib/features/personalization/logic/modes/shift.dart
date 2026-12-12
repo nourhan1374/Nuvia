@@ -221,3 +221,28 @@ ShiftInsight shiftInsight({
     naps: recent.where((n) => SleepContext.of(n, labels) == SleepContext.nap).length,
   );
 }
+
+// ───────────────────────── Rota summary and day timeline ─────────────────────────
+
+/// How many days of each kind are set in [days] days from [from] (unset days
+/// are not counted).
+Map<ShiftType, int> rotaCounts(List<ShiftEntry> shifts, DateTime from, int days) {
+  final start = dayOnly(from);
+  final end = start.add(Duration(days: days));
+  final counts = <ShiftType, int>{};
+  for (final s in shifts) {
+    final d = dayOnly(s.date);
+    if (!d.isBefore(start) && d.isBefore(end)) counts[s.type] = (counts[s.type] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/// The part of a 24-hour line covered from [from] to [to], as fractions of
+/// the day (0 = 00:00, 1 = 24:00). A span past midnight comes back as two
+/// pieces, so it can be drawn on one day's line.
+List<(double, double)> daySpans(TimeOfDay from, TimeOfDay to) {
+  final a = (from.hour * 60 + from.minute) / kMinutesPerDay;
+  final b = (to.hour * 60 + to.minute) / kMinutesPerDay;
+  if (a == b) return const [];
+  return a < b ? [(a, b)] : [(a, 1.0), if (b > 0) (0.0, b)];
+}

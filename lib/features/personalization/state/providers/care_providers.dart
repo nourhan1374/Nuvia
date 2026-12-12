@@ -2,17 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/api/mock_repository.dart';
-import '../../../../core/api/providers.dart';
 import '../../logic/mode_insights.dart';
 import '../personalization_models.dart';
 import '../personalization_providers.dart';
 import 'shared_providers.dart';
 
-// ───────────────────────── Standard & Caretaker ─────────────────────────
-
-final standardInsightProvider = Provider<StandardInsight>(
-  (ref) => standardInsight(ref.watch(historyProvider), ref.watch(modePrefsProvider('standard')).goalHours),
-);
+// ───────────────────────── Caretaker ─────────────────────────
 
 /// CR03: what a caregiver may see about one person — occupancy, bed exits
 /// and alerts only, never vitals.

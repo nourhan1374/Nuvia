@@ -229,7 +229,7 @@ void main() {
       expect(container.read(userProvider).isDoctor, isTrue);
       expect(container.read(activeModeIdProvider), kDoctorModeId);
 
-      expect(auth.setMode('standard'), isFalse); // a doctor stays a doctor
+      expect(auth.setMode('student'), isFalse); // a doctor stays a doctor
       expect(container.read(activeModeIdProvider), kDoctorModeId);
 
       auth.updateProfile(container.read(userProvider).copyWith(firstName: 'Sara', role: UserRole.user));
@@ -271,7 +271,7 @@ void main() {
 
       expect(guardRoute(doctor, '/home'), '/doctor');
       expect(guardRoute(doctor, '/pair'), '/doctor');
-      expect(guardRoute(doctor, '/modes/standard'), '/doctor');
+      expect(guardRoute(doctor, '/modes/student'), '/doctor');
       expect(guardRoute(doctor, '/doctor/patient/sara'), isNull);
       expect(guardRoute(doctor, '/profile'), isNull);
 

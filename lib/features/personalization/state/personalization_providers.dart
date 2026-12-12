@@ -32,7 +32,7 @@ class ModePreferencesNotifier extends Notifier<Map<String, ModePreferences>> {
   void replaceAll(Map<String, ModePreferences> all) => state = Map.unmodifiable(all);
 }
 
-/// Looks a mode up by id, falling back to the first (Standard) mode.
+/// Looks a mode up by id, falling back to the first mode in the list.
 SleepMode modeById(List<SleepMode> modes, String id) =>
     modes.firstWhere((m) => m.id == id, orElse: () => modes.first);
 
@@ -165,7 +165,10 @@ class ModeProgramsNotifier extends Notifier<ModePrograms> {
 
   void replace(ModePrograms programs) => state = programs;
 
-  String _id() => '${DateTime.now().microsecondsSinceEpoch}';
+  int _seq = 0;
+
+  /// Unique even when several entries are added in the same microsecond.
+  String _id() => '${DateTime.now().microsecondsSinceEpoch}-${_seq++}';
 
   // Student
   void addExam(String title, DateTime date, {bool deadline = false}) {
@@ -178,6 +181,50 @@ class ModeProgramsNotifier extends Notifier<ModePrograms> {
 
   void removeExam(String id) => state = state.copyWith(exams: [for (final e in state.exams) if (e.id != id) e]);
 
+  /// Changes an exam's subject, date or type; the list stays in date order.
+  void updateExam(String id, {required String title, required DateTime date, required bool deadline}) {
+    final list = [
+      for (final e in state.exams)
+        if (e.id == id)
+          e.copyWith(
+              title: title.trim().isEmpty ? (deadline ? 'Deadline' : 'Exam') : title.trim(),
+              date: dayOnly(date),
+              isDeadline: deadline)
+        else
+          e
+    ]..sort((a, b) => a.date.compareTo(b.date));
+    state = state.copyWith(exams: list);
+  }
+
+  /// Sets a day's caffeine and water. A day set to 0 and 0 is removed.
+  void setIntake(DateTime day, {required int caffeineCups, required int waterGlasses}) {
+    final d = dayOnly(day);
+    final entry = IntakeDay(date: d).copyWith(caffeineCups: caffeineCups, waterGlasses: waterGlasses);
+    final list = [
+      for (final e in state.intake)
+        if (dayOnly(e.date) != d) e,
+      if (!entry.isEmpty) entry,
+    ]..sort((a, b) => b.date.compareTo(a.date));
+    state = state.copyWith(intake: list);
+  }
+
+  /// Adds (or with a negative number removes) cups or glasses for a day.
+  void adjustIntake(DateTime day, {int caffeine = 0, int water = 0}) {
+    final current = intakeOn(day) ?? IntakeDay(date: dayOnly(day));
+    setIntake(day,
+        caffeineCups: current.caffeineCups + caffeine, waterGlasses: current.waterGlasses + water);
+  }
+
+  void clearIntake(DateTime day) => setIntake(day, caffeineCups: 0, waterGlasses: 0);
+
+  IntakeDay? intakeOn(DateTime day) {
+    final d = dayOnly(day);
+    for (final e in state.intake) {
+      if (dayOnly(e.date) == d) return e;
+    }
+    return null;
+  }
+
   // Athlete
   void logTraining({required DateTime date, required String type, required int minutes, required TrainingIntensity intensity}) {
     final list = [
@@ -189,6 +236,54 @@ class ModeProgramsNotifier extends Notifier<ModePrograms> {
 
   void removeTraining(String id) =>
       state = state.copyWith(training: [for (final t in state.training) if (t.id != id) t]);
+
+  /// Puts a removed session back (Undo), keeping its id.
+  void restoreTraining(TrainingSession s) => state = state.copyWith(
+      training: [s, for (final t in state.training) if (t.id != s.id) t]..sort((a, b) => b.date.compareTo(a.date)));
+
+  /// Changes a logged session; the log stays newest first.
+  void updateTraining(String id,
+      {required DateTime date, required String type, required int minutes, required TrainingIntensity intensity}) {
+    final list = [
+      for (final t in state.training)
+        if (t.id == id)
+          t.copyWith(date: dayOnly(date), type: type, durationMin: minutes, intensity: intensity)
+        else
+          t
+    ]..sort((a, b) => b.date.compareTo(a.date));
+    state = state.copyWith(training: list);
+  }
+
+  /// DEMO ONLY: two weeks of typical sessions, marked as samples, so the
+  /// Athlete charts can be tried before real training is logged.
+  void addSampleWeeks(DateTime now) {
+    const pattern = <(int, String, int, TrainingIntensity)>[
+      (1, 'Running', 45, TrainingIntensity.moderate),
+      (2, 'Gym', 60, TrainingIntensity.hard),
+      (4, 'Cycling', 90, TrainingIntensity.easy),
+      (5, 'Football', 75, TrainingIntensity.hard),
+      (6, 'Running', 30, TrainingIntensity.easy),
+      (8, 'Gym', 60, TrainingIntensity.moderate),
+      (9, 'Swimming', 45, TrainingIntensity.moderate),
+      (11, 'Running', 60, TrainingIntensity.hard),
+      (12, 'Gym', 45, TrainingIntensity.moderate),
+    ];
+    final today = dayOnly(now);
+    final samples = [
+      for (final (ago, type, min, i) in pattern)
+        TrainingSession(
+            id: 'sample-${_id()}',
+            date: today.subtract(Duration(days: ago)),
+            type: type,
+            durationMin: min,
+            intensity: i,
+            demo: true),
+    ];
+    state = state.copyWith(
+        training: [for (final t in state.training) if (!t.demo) t, ...samples]..sort((a, b) => b.date.compareTo(a.date)));
+  }
+
+  void removeSamples() => state = state.copyWith(training: [for (final t in state.training) if (!t.demo) t]);
 
   // Shift worker
   void setShift(DateTime date, ShiftType type) {
@@ -219,6 +314,32 @@ class ModeProgramsNotifier extends Notifier<ModePrograms> {
   // Travel
   void setTrip(TripPlan trip) => state = state.copyWith(trip: trip);
   void clearTrip() => state = state.copyWith(clearTrip: true);
+
+  /// Moves the current trip to past trips (it stays out of the baseline), so
+  /// the next one can be planned.
+  void archiveTrip() {
+    final t = state.trip;
+    if (t == null) return;
+    state = state.copyWith(
+        clearTrip: true,
+        pastTrips: [t, for (final p in state.pastTrips) if (p.key != t.key) p]
+          ..sort((a, b) => b.departure.compareTo(a.departure)));
+  }
+
+  void removePastTrip(String key) =>
+      state = state.copyWith(pastTrips: [for (final p in state.pastTrips) if (p.key != key) p]);
+
+  /// Puts a removed past trip back (Undo).
+  void restorePastTrip(TripPlan t) => state = state.copyWith(
+      pastTrips: [t, for (final p in state.pastTrips) if (p.key != t.key) p]
+        ..sort((a, b) => b.departure.compareTo(a.departure)));
+
+  // Shift: a whole range back to "no shift" (e.g. clearing a rota).
+  void clearShifts(DateTime from, int days) {
+    final start = dayOnly(from);
+    final end = start.add(Duration(days: days));
+    state = state.copyWith(shifts: [for (final s in state.shifts) if (s.date.isBefore(start) || !s.date.isBefore(end)) s]);
+  }
 
   // Event-based suggestions
   void dismissSuggestion(String key) =>

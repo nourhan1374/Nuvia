@@ -92,7 +92,8 @@ StudentInsight studentInsight({
   required List<ExamEntry> exams,
   required List<JournalEntry> journal,
   required DateTime now,
-  AlertSensitivity sensitivity = AlertSensitivity.standard,
+  List<IntakeDay> intake = const [],
+  AlertSensitivity sensitivity = AlertSensitivity.balanced,
 }) {
   final today = dayOnly(now);
   final upcoming = [
@@ -112,7 +113,7 @@ StudentInsight studentInsight({
   final wakes = [for (final n in week) eveningMinutes(n.wakeTime.hour * 60 + n.wakeTime.minute)];
   final bedSpread = _spread(beds);
   final wakeSpread = _spread(wakes);
-  final limit = (18 * sensitivity.k).round(); // 45 min at Standard
+  final limit = (18 * sensitivity.k).round(); // 45 min at Balanced
   final irregular = week.length >= 3 && (bedSpread > limit || wakeSpread > limit);
 
   // MR06: the night that ended on an exam morning, for exams in the last 14 days or today.
@@ -129,21 +130,32 @@ StudentInsight studentInsight({
     }
   }
 
-  // MR07: diary entry on day D ↔ the night that ended on D + 1.
-  final pairs = <(JournalEntry, SleepNight)>[];
-  for (final j in journal) {
-    final morning = dayOnly(j.date).add(const Duration(days: 1));
-    final night = history.where((n) => dayOnly(n.date) == morning);
-    if (night.isNotEmpty) pairs.add((j, night.first));
+  // MR07: what happened on day D ↔ the night that ended on D + 1. Screen time
+  // comes from the lifestyle diary; caffeine from Student mode's own intake
+  // log when that day was logged there, otherwise from the diary.
+  final days = <DateTime, _HabitDay>{};
+  for (final j in journal.reversed) {
+    // oldest first, so the newest entry of a day wins
+    days[dayOnly(j.date)] = _HabitDay(screenMin: j.screenMin, caffeineCups: j.caffeineCups);
   }
-  DiaryLink? link(String habit, bool Function(JournalEntry) has) {
+  for (final d in intake) {
+    final day = dayOnly(d.date);
+    days[day] = _HabitDay(screenMin: days[day]?.screenMin, caffeineCups: d.caffeineCups);
+  }
+  final pairs = <(_HabitDay, SleepNight)>[];
+  days.forEach((day, habits) {
+    final morning = day.add(const Duration(days: 1));
+    final night = history.where((n) => dayOnly(n.date) == morning);
+    if (night.isNotEmpty) pairs.add((habits, night.first));
+  });
+  DiaryLink? link(String habit, bool? Function(_HabitDay) has) {
     final yes = [
       for (final p in pairs)
-        if (has(p.$1)) p.$2.score.toDouble()
+        if (has(p.$1) == true) p.$2.score.toDouble()
     ];
     final no = [
       for (final p in pairs)
-        if (!has(p.$1)) p.$2.score.toDouble()
+        if (has(p.$1) == false) p.$2.score.toDouble()
     ];
     if (yes.length < StudentInsight.minPairsEachSide || no.length < StudentInsight.minPairsEachSide) return null;
     double avg(List<double> l) => l.reduce((a, b) => a + b) / l.length;
@@ -160,9 +172,71 @@ StudentInsight studentInsight({
     nightsAnalysed: week.length,
     flags: flags,
     links: [
-      if (link('an hour or more of late screens', (j) => j.screenMin >= 60) case final l?) l,
-      if (link('2 or more caffeinated drinks', (j) => j.caffeineCups >= 2) case final l?) l,
+      if (link('an hour or more of late screens', (d) => d.screenMin == null ? null : d.screenMin! >= 60)
+          case final l?)
+        l,
+      if (link('2 or more caffeinated drinks', (d) => d.caffeineCups >= 2) case final l?) l,
     ],
     diaryPairs: pairs.length,
   );
+}
+
+/// One day's habits for the MR07 comparison. Screen time is unknown on days
+/// that only have an intake entry.
+class _HabitDay {
+  const _HabitDay({required this.screenMin, required this.caffeineCups});
+  final int? screenMin;
+  final int caffeineCups;
+}
+
+// ───────────────────────── Exam calendar and intake table ─────────────────────────
+
+/// Exams and deadlines grouped by day, days in date order. Several on one day
+/// keep their saved order.
+Map<DateTime, List<ExamEntry>> examsByDay(List<ExamEntry> exams) {
+  final sorted = [...exams]..sort((a, b) => a.date.compareTo(b.date));
+  final map = <DateTime, List<ExamEntry>>{};
+  for (final e in sorted) {
+    map.putIfAbsent(dayOnly(e.date), () => []).add(e);
+  }
+  return map;
+}
+
+/// The cells of a month view, Monday first: `null` for the blank cells before
+/// the 1st, then every day of the month, padded to whole weeks.
+List<DateTime?> monthGrid(DateTime month) {
+  final first = DateTime(month.year, month.month);
+  final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+  final lead = first.weekday - 1; // Monday = 0
+  final cells = <DateTime?>[
+    for (var i = 0; i < lead; i++) null,
+    for (var d = 1; d <= daysInMonth; d++) DateTime(month.year, month.month, d),
+  ];
+  while (cells.length % 7 != 0) {
+    cells.add(null);
+  }
+  return cells;
+}
+
+/// One row of the caffeine and water table.
+@immutable
+class IntakeRow {
+  const IntakeRow(this.date, this.entry);
+  final DateTime date;
+
+  /// Null when nothing was logged that day.
+  final IntakeDay? entry;
+}
+
+/// The last [days] days, today first, with what was logged on each.
+List<IntakeRow> intakeRows(List<IntakeDay> intake, DateTime today, {int days = 7}) {
+  final byDay = {for (final d in intake) dayOnly(d.date): d};
+  final start = dayOnly(today);
+  return [
+    for (var i = 0; i < days; i++)
+      () {
+        final d = DateTime(start.year, start.month, start.day - i);
+        return IntakeRow(d, byDay[d]);
+      }(),
+  ];
 }

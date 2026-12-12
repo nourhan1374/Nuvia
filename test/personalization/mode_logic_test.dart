@@ -77,15 +77,15 @@ void main() {
 
     test('a single borderline night is not flagged, repeated nights are (SR15)', () {
       const range = RobustRange(1, 0.5);
-      expect(persistentlyHigh([3, 1, 1], range, AlertSensitivity.standard), isFalse);
-      expect(persistentlyHigh([3, 3, 1], range, AlertSensitivity.standard), isTrue);
-      expect(persistentlyHigh([8, 1, 1], range, AlertSensitivity.standard), isTrue); // clearly confident
+      expect(persistentlyHigh([3, 1, 1], range, AlertSensitivity.balanced), isFalse);
+      expect(persistentlyHigh([3, 3, 1], range, AlertSensitivity.balanced), isTrue);
+      expect(persistentlyHigh([8, 1, 1], range, AlertSensitivity.balanced), isTrue); // clearly confident
     });
 
     test('modes set their own alert sensitivity (SR18)', () {
       expect(AlertSensitivity.forMode('elderly'), AlertSensitivity.higher);
       expect(AlertSensitivity.forMode('athlete'), AlertSensitivity.lower);
-      expect(AlertSensitivity.forMode('student'), AlertSensitivity.standard);
+      expect(AlertSensitivity.forMode('student'), AlertSensitivity.balanced);
     });
   });
 

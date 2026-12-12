@@ -103,10 +103,21 @@ final userModesProvider = Provider<List<SleepMode>>(
 );
 
 const kDoctorModeId = 'doctor';
-final activeModeIdProvider = StateProvider<String>((ref) => 'standard');
+
+/// The mode used before anyone signs in, and for accounts saved with a mode
+/// that no longer exists (Standard was removed: it is not one of the SRS modes).
+/// Users pick their own mode at sign-up, so this is only a safe placeholder.
+const kDefaultModeId = 'student';
+
+/// [id] if it is still one of NUVIA's modes, otherwise [kDefaultModeId].
+String knownModeId(String? id) =>
+    id != null && MockRepository.modes.any((m) => m.id == id) ? id : kDefaultModeId;
+
+final activeModeIdProvider = StateProvider<String>((ref) => kDefaultModeId);
 final activeModeProvider = Provider<SleepMode>((ref) {
   final id = ref.watch(activeModeIdProvider);
-  return ref.watch(modesProvider).firstWhere((m) => m.id == id);
+  final modes = ref.watch(modesProvider);
+  return modes.firstWhere((m) => m.id == id, orElse: () => modes.firstWhere((m) => m.id == kDefaultModeId));
 });
 
 final sleepGoalProvider = StateProvider<double>((ref) => 8);

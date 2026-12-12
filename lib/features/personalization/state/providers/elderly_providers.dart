@@ -17,9 +17,13 @@ final elderlyInsightProvider = Provider<ElderlyInsight>((ref) => elderlyInsight(
     ));
 
 /// MR24–MR26 / CR02: caregiver notifications from last night.
-final elderlyNoticesProvider = Provider<List<ModeNotice>>((ref) {
+final elderlyNoticesProvider = Provider<List<ModeNotice>>((ref) => ref.watch(elderlyNoticesForNightProvider(0)));
+
+/// The same for night [index] of the history (0 = last night). Unusual
+/// activity (MR25) is about the latest nights, so it is only part of night 0.
+final elderlyNoticesForNightProvider = Provider.family<List<ModeNotice>, int>((ref, index) {
   final history = ref.watch(baselineHistoryProvider);
-  if (history.isEmpty) return const [];
+  if (index < 0 || index >= history.length) return const [];
   final plan = ref.watch(modeProgramsProvider).elderly;
   final insight = ref.watch(elderlyInsightProvider);
   final contacts = ref.watch(careContactsProvider)['elderly'] ?? const <CareContact>[];
@@ -36,7 +40,7 @@ final elderlyNoticesProvider = Provider<List<ModeNotice>>((ref) {
   }
 
   final notices = <ModeNotice>[];
-  for (final e in insight.lastNight) {
+  for (final e in bedExitsOf(history[index])) {
     if (e.minutes <= plan.noReturnMin) continue;
     final inHours = inWindow(TimeOfDay.fromDateTime(e.leftAt), plan.notifyFrom, plan.notifyUntil);
     final r = to(CareNotice.noReturn);
@@ -48,15 +52,17 @@ final elderlyNoticesProvider = Provider<List<ModeNotice>>((ref) {
       heldReason: inHours ? held(r) : 'Outside notification hours (${tod(plan.notifyFrom)}–${tod(plan.notifyUntil)})',
     ));
   }
-  for (final f in insight.flags) {
-    final r = to(CareNotice.unusualActivity);
-    notices.add(ModeNotice(
-      at: history.first.wakeTime,
-      title: f.title,
-      body: f.evidence,
-      recipients: r,
-      heldReason: held(r, needsSetting: false),
-    ));
+  if (index == 0) {
+    for (final f in insight.flags) {
+      final r = to(CareNotice.unusualActivity);
+      notices.add(ModeNotice(
+        at: history.first.wakeTime,
+        title: f.title,
+        body: f.evidence,
+        recipients: r,
+        heldReason: held(r, needsSetting: false),
+      ));
+    }
   }
   return notices;
 });

@@ -148,3 +148,63 @@ List<DayValue> weeklyAdjustment(List<SleepNight> history, TripPlan? trip, Person
       }(),
   ];
 }
+
+// ───────────────────────── Trip status and small health tips ─────────────────────────
+
+/// Where the user is relative to the trip.
+enum TripPhase { upcoming, away, readjusting, done }
+
+/// Days after return during which the user is still "readjusting".
+const kReadjustDays = 7;
+
+TripPhase tripPhase(TripPlan trip, DateTime now) {
+  final today = dayOnly(now);
+  if (today.isBefore(dayOnly(trip.departure))) return TripPhase.upcoming;
+  if (!today.isAfter(dayOnly(trip.returnDate))) return TripPhase.away;
+  if (today.difference(dayOnly(trip.returnDate)).inDays <= kReadjustDays) return TripPhase.readjusting;
+  return TripPhase.done;
+}
+
+/// One short line about where the trip stands, e.g. "Leaves in 5 days".
+String tripStatus(TripPlan trip, DateTime now) {
+  final today = dayOnly(now);
+  String days(int n) => '$n day${n == 1 ? '' : 's'}';
+  switch (tripPhase(trip, now)) {
+    case TripPhase.upcoming:
+      final n = dayOnly(trip.departure).difference(today).inDays;
+      return n == 1 ? 'Leaves tomorrow' : 'Leaves in ${days(n)}';
+    case TripPhase.away:
+      final day = today.difference(dayOnly(trip.departure)).inDays + 1;
+      final total = trip.nightsAway + 1;
+      return day == 1 ? 'Travel day' : 'Away · day $day of $total';
+    case TripPhase.readjusting:
+      final n = today.difference(dayOnly(trip.returnDate)).inDays;
+      return 'Home for ${days(n)} · readjusting';
+    case TripPhase.done:
+      return 'Trip finished';
+  }
+}
+
+/// Short, general health tips for each phase (not medical advice). One is
+/// shown at a time in the Travel space.
+List<String> travelTips(TripPhase? phase) => switch (phase) {
+      TripPhase.upcoming => const [
+          'Shift your bedtime a little each night before you leave, as the plan shows.',
+          'Book a flight that lands in the daytime if you can.',
+          'Pack an eye mask and earplugs for sleeping on the way.',
+        ],
+      TripPhase.away => const [
+          'Get daylight at the times your plan suggests. It resets your body clock fastest.',
+          'Keep naps under 30 minutes until you have adjusted.',
+          'Drink water often. Go easy on alcohol and late caffeine.',
+        ],
+      TripPhase.readjusting => const [
+          'Keep your usual wake time, even after a short night.',
+          'Morning light at home helps you readjust.',
+          'Avoid long naps until your sleep is back to normal.',
+        ],
+      TripPhase.done || null => const [
+          'Planning a trip? Add it to get a gradual bedtime plan.',
+          'A steady sleep routine at home makes jet lag easier to handle.',
+        ],
+    };

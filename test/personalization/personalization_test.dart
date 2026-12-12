@@ -172,13 +172,13 @@ void main() {
     test('switching back restores the saved goal', () {
       final modes = c.read(modesProvider);
       final student = modes.firstWhere((m) => m.id == 'student');
-      final standard = modes.firstWhere((m) => m.id == 'standard');
+      final couple = modes.firstWhere((m) => m.id == 'couple');
       final ctrl = c.read(personalizationControllerProvider);
 
       ctrl.activate(student,
           prefs: ModePreferences.defaultsFor(student).copyWith(goalHours: 6.5), schedule: c.read(scheduleProvider));
-      ctrl.switchTo(standard);
-      expect(c.read(sleepGoalProvider), standard.defaultGoalHours);
+      ctrl.switchTo(couple);
+      expect(c.read(sleepGoalProvider), couple.defaultGoalHours);
       ctrl.switchTo(student);
       expect(c.read(sleepGoalProvider), 6.5);
     });
