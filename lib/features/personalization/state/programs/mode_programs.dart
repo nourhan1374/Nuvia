@@ -15,9 +15,11 @@ import 'travel_program.dart';
 class ModePrograms {
   const ModePrograms({
     this.exams = const [],
+    this.intake = const [],
     this.training = const [],
     this.shifts = const [],
     this.trip,
+    this.pastTrips = const [],
     this.couple = const CouplePlan(),
     this.elderly = const ElderlyPlan(),
     this.baby = const BabyPlan(),
@@ -27,9 +29,16 @@ class ModePrograms {
   });
 
   final List<ExamEntry> exams;
+
+  /// Student: daily caffeine and water, one entry per day, newest first.
+  final List<IntakeDay> intake;
   final List<TrainingSession> training;
   final List<ShiftEntry> shifts;
   final TripPlan? trip;
+
+  /// Travel: earlier trips, newest first. Their nights stay out of the
+  /// baseline too (MR18).
+  final List<TripPlan> pastTrips;
   final CouplePlan couple;
   final ElderlyPlan elderly;
   final BabyPlan baby;
@@ -48,10 +57,12 @@ class ModePrograms {
 
   ModePrograms copyWith({
     List<ExamEntry>? exams,
+    List<IntakeDay>? intake,
     List<TrainingSession>? training,
     List<ShiftEntry>? shifts,
     TripPlan? trip,
     bool clearTrip = false,
+    List<TripPlan>? pastTrips,
     CouplePlan? couple,
     ElderlyPlan? elderly,
     BabyPlan? baby,
@@ -61,9 +72,11 @@ class ModePrograms {
   }) =>
       ModePrograms(
         exams: exams ?? this.exams,
+        intake: intake ?? this.intake,
         training: training ?? this.training,
         shifts: shifts ?? this.shifts,
         trip: clearTrip ? null : trip ?? this.trip,
+        pastTrips: pastTrips ?? this.pastTrips,
         couple: couple ?? this.couple,
         elderly: elderly ?? this.elderly,
         baby: baby ?? this.baby,
@@ -74,9 +87,11 @@ class ModePrograms {
 
   Map<String, Object?> toJson() => {
         'exams': [for (final e in exams) e.toJson()],
+        'intake': [for (final d in intake) d.toJson()],
         'training': [for (final t in training) t.toJson()],
         'shifts': [for (final s in shifts) s.toJson()],
         'trip': trip?.toJson(),
+        'pastTrips': [for (final t in pastTrips) t.toJson()],
         'couple': couple.toJson(),
         'elderly': elderly.toJson(),
         'baby': baby.toJson(),
@@ -93,6 +108,14 @@ class ModePrograms {
         for (final e in jsonList(j['exams']))
           if (ExamEntry.fromJson(e) case final v?) v
       ]..sort((a, b) => a.date.compareTo(b.date)),
+      intake: () {
+        // One entry per day (the last one saved wins), newest first.
+        final byDay = <String, IntakeDay>{
+          for (final d in jsonList(j['intake']))
+            if (IntakeDay.fromJson(d) case final v?) isoDay(v.date): v
+        };
+        return byDay.values.toList()..sort((a, b) => b.date.compareTo(a.date));
+      }(),
       training: [
         for (final t in jsonList(j['training']))
           if (TrainingSession.fromJson(t) case final v?) v
@@ -102,6 +125,10 @@ class ModePrograms {
           if (ShiftEntry.fromJson(s) case final v?) v
       ],
       trip: trip is Map ? TripPlan.fromJson(trip.cast<String, dynamic>()) : null,
+      pastTrips: [
+        for (final t in jsonList(j['pastTrips']))
+          if (TripPlan.fromJson(t) case final v?) v
+      ]..sort((a, b) => b.departure.compareTo(a.departure)),
       couple: CouplePlan.fromJson(obj('couple')),
       elderly: ElderlyPlan.fromJson(obj('elderly')),
       baby: BabyPlan.fromJson(obj('baby')),

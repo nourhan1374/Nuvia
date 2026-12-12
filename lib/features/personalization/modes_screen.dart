@@ -8,6 +8,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/motion.dart';
+import 'hub/content/basics_content.dart';
+import 'hub/widgets/hub_tips.dart';
 import 'state/personalization_providers.dart';
 import 'widgets/active_mode_card.dart';
 import 'widgets/event_suggestion_card.dart';
@@ -16,6 +18,7 @@ import 'widgets/programs/mode_program_panel.dart';
 import 'widgets/routine_card.dart';
 import 'widgets/schedule_editor.dart';
 import 'widgets/schedule_insight_card.dart';
+import 'widgets/sleep_balance_card.dart';
 import 'widgets/sleep_calendar.dart';
 
 /// Modes tab (Module 4): the user's sleep program.
@@ -94,6 +97,10 @@ class ModesScreen extends ConsumerWidget {
               FadeSlideIn(delay: stagger(3), child: const SleepCalendar()),
               const SizedBox(height: 14),
               FadeSlideIn(delay: stagger(4), child: const ScheduleInsightCard()),
+              if (active.id != 'doctor') ...[
+                const SizedBox(height: 14),
+                const SleepBalanceCard(),
+              ],
               SectionHeader(
                 'Schedule',
                 action: 'Edit goal',
@@ -110,6 +117,10 @@ class ModesScreen extends ConsumerWidget {
               ),
               const SectionHeader("Tonight's routine"),
               const RoutineCard(),
+              if (active.id != 'doctor') ...[
+                const SizedBox(height: 12),
+                CompactTipsSection(section: sleepBasicsSection, items: sleepBasicsSection.items, mode: active),
+              ],
               const SizedBox(height: 18),
               Text(
                 'Your mode changes what you see, your goals and who can view your data. '

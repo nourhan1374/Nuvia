@@ -31,6 +31,20 @@ class TripPlan {
     return m.isAfter(dayOnly(departure)) && !m.isAfter(dayOnly(returnDate));
   }
 
+  /// Nights spent away (the mornings from the day after departure to return).
+  int get nightsAway => dayOnly(returnDate).difference(dayOnly(departure)).inDays;
+
+  /// Stable key of a trip: its departure day and destination.
+  String get key => '${isoDay(departure)}|$destination';
+
+  TripPlan copyWith({String? destination, DateTime? departure, DateTime? returnDate}) => TripPlan(
+        destination: destination ?? this.destination,
+        departure: departure ?? this.departure,
+        returnDate: returnDate ?? this.returnDate,
+        destinationOffsetMin: destinationOffsetMin,
+        homeOffsetMin: homeOffsetMin,
+      );
+
   Map<String, Object?> toJson() => {
         'destination': destination,
         'departure': isoDay(departure),

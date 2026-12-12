@@ -50,16 +50,16 @@ void main() {
   group('event-based mode suggestions', () {
     test('an exam suggests Student mode with a reason; dismissing hides it for good', () {
       final p = ModePrograms(exams: [ExamEntry(id: 'e1', title: 'Physics', date: today.add(const Duration(days: 5)))]);
-      final s = eventModeSuggestion(activeModeId: 'standard', programs: p, now: noon);
+      final s = eventModeSuggestion(activeModeId: 'athlete', programs: p, now: noon);
       expect(s!.modeId, 'student');
       expect(s.reason, contains('Physics'));
       expect(eventModeSuggestion(activeModeId: 'student', programs: p, now: noon), isNull);
       final dismissed = p.copyWith(dismissedSuggestions: {s.key});
-      expect(eventModeSuggestion(activeModeId: 'standard', programs: dismissed, now: noon), isNull);
+      expect(eventModeSuggestion(activeModeId: 'athlete', programs: dismissed, now: noon), isNull);
       // A new exam is a new suggestion.
       final more = dismissed.copyWith(
           exams: [...dismissed.exams, ExamEntry(id: 'e2', title: 'Maths', date: today.add(const Duration(days: 2)))]);
-      expect(eventModeSuggestion(activeModeId: 'standard', programs: more, now: noon)!.key, 'student:e2');
+      expect(eventModeSuggestion(activeModeId: 'athlete', programs: more, now: noon)!.key, 'student:e2');
     });
 
     test('a trip comes first, a rota with night work suggests Shift Worker, doctors get none', () {
@@ -74,14 +74,14 @@ void main() {
         exams: [ExamEntry(id: 'e1', title: 'Physics', date: today.add(const Duration(days: 5)))],
         shifts: [ShiftEntry(today, ShiftType.night), ShiftEntry(today.add(const Duration(days: 1)), ShiftType.night)],
       );
-      expect(eventModeSuggestion(activeModeId: 'standard', programs: p, now: noon)!.modeId, 'travel');
+      expect(eventModeSuggestion(activeModeId: 'athlete', programs: p, now: noon)!.modeId, 'travel');
       expect(eventModeSuggestion(activeModeId: 'doctor', programs: p, now: noon), isNull);
       final rota = ModePrograms(shifts: p.shifts);
-      expect(eventModeSuggestion(activeModeId: 'standard', programs: rota, now: noon)!.modeId, 'shift');
+      expect(eventModeSuggestion(activeModeId: 'athlete', programs: rota, now: noon)!.modeId, 'shift');
       // Two ordinary day shifts are not a reason to suggest Shift Worker.
       final dayJob = ModePrograms(
           shifts: [ShiftEntry(today, ShiftType.day), ShiftEntry(today.add(const Duration(days: 1)), ShiftType.day)]);
-      expect(eventModeSuggestion(activeModeId: 'standard', programs: dayJob, now: noon), isNull);
+      expect(eventModeSuggestion(activeModeId: 'athlete', programs: dayJob, now: noon), isNull);
     });
 
     test('accepting switches only through the controller; dismissal is saved per account', () async {
@@ -90,15 +90,16 @@ void main() {
       final auth = c.read(authServiceProvider);
       await auth.register(
           email: 's@x.com', password: 'Abcdef1!', profile: UserProfile.empty.copyWith(email: 's@x.com'));
+      expect(auth.setMode('athlete'), isTrue); // picked at sign-up
       c.read(modeProgramsProvider.notifier).addExam('Physics', today.add(const Duration(days: 4)));
       final s = c.read(eventSuggestionProvider)!;
-      expect(c.read(activeModeIdProvider), 'standard'); // never switched on its own
+      expect(c.read(activeModeIdProvider), 'athlete'); // never switched on its own
       final student = modeById(c.read(modesProvider), s.modeId);
       expect(c.read(personalizationControllerProvider).switchTo(student), isTrue);
       expect(c.read(activeModeIdProvider), 'student');
       expect(c.read(eventSuggestionProvider), isNull);
 
-      c.read(personalizationControllerProvider).switchTo(modeById(c.read(modesProvider), 'standard'));
+      c.read(personalizationControllerProvider).switchTo(modeById(c.read(modesProvider), 'athlete'));
       c.read(modeProgramsProvider.notifier).dismissSuggestion(s.key);
       expect(c.read(eventSuggestionProvider), isNull);
       auth.logout();

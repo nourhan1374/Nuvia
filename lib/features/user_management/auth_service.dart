@@ -24,7 +24,7 @@ class _Account {
   final String password;
   UserProfile profile;
   List<PairedDevice> devices = const [];
-  String modeId = 'standard';
+  String modeId = kDefaultModeId;
   double goalHours = 8;
 
   Map<String, Object?> toJson() => {
@@ -79,7 +79,7 @@ class _Account {
             online: d['online'] as bool,
           ),
       ]
-      ..modeId = j['modeId'] as String? ?? 'standard'
+      ..modeId = knownModeId(j['modeId'] as String?) // a removed mode (Standard) falls back
       ..goalHours = (j['goalHours'] as num?)?.toDouble() ?? 8;
     return account;
   }
@@ -232,7 +232,7 @@ class AuthService {
   void _reset() {
     _ref.read(userProvider.notifier).state = UserProfile.empty;
     _ref.read(devicesProvider.notifier).state = const [];
-    _ref.read(activeModeIdProvider.notifier).state = 'standard';
+    _ref.read(activeModeIdProvider.notifier).state = kDefaultModeId;
     _ref.read(sleepGoalProvider.notifier).state = 8;
   }
 }

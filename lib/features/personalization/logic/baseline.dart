@@ -103,9 +103,11 @@ int wakeUpsOf(SleepNight n) => n.stages.skip(1).where((s) => s.stage == SleepSta
 
 /// The nights a baseline may learn from: nights spent away on a trip are
 /// left out (MR18), because the mattress could not record them.
-List<SleepNight> baselineNights(List<SleepNight> history, {TripPlan? trip}) => [
+List<SleepNight> baselineNights(List<SleepNight> history,
+        {TripPlan? trip, List<TripPlan> pastTrips = const []}) =>
+    [
       for (final n in history)
-        if (trip == null || !trip.isAway(n.date)) n
+        if ((trip == null || !trip.isAway(n.date)) && !pastTrips.any((t) => t.isAway(n.date))) n
     ];
 
 // ───────────────────────── Alert sensitivity (SR15, SR18) ─────────────────────────
@@ -114,7 +116,7 @@ List<SleepNight> baselineNights(List<SleepNight> history, {TripPlan? trip}) => [
 /// Each mode sets its own level (SR18: modes change how sensitive alerts are).
 enum AlertSensitivity {
   lower('Lower', 3.0),
-  standard('Standard', 2.5),
+  balanced('Balanced', 2.5),
   higher('Higher', 2.0);
 
   const AlertSensitivity(this.label, this.k);
@@ -126,7 +128,7 @@ enum AlertSensitivity {
   static AlertSensitivity forMode(String modeId) => switch (modeId) {
         'elderly' || 'baby' || 'caretaker' => higher,
         'athlete' || 'shift' || 'travel' => lower,
-        _ => standard,
+        _ => balanced,
       };
 
   static String reasonFor(String modeId) => switch (modeId) {
@@ -137,7 +139,7 @@ enum AlertSensitivity {
           'Lower: heart rate and restlessness vary more after hard training, so small changes are not flagged.',
         'shift' => 'Lower: changing sleep times are expected on a rota and are not flagged on their own.',
         'travel' => 'Lower: sleep is expected to be unsettled around a trip.',
-        _ => 'Standard: only clear, repeated changes from your baseline are flagged.',
+        _ => 'Balanced: only clear, repeated changes from your baseline are flagged.',
       };
 }
 

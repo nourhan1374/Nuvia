@@ -174,14 +174,6 @@ final modeStatsProvider = Provider.family<List<ModeStat>, String>((ref, modeId) 
         ];
       }
     default:
-      {
-        final s = ref.watch(standardInsightProvider);
-        return [
-          ModeStat(Icons.insights_rounded, 'Score', '${n.score}', AppColors.sky),
-          ModeStat(Icons.bedtime_rounded, 'Slept', n.durationLabel, AppColors.lavender),
-          ModeStat(Icons.battery_charging_full_rounded, 'Sleep debt · 7d', '${s.debtMin ~/ 60}h ${s.debtMin % 60}m',
-              AppColors.amber),
-        ];
-      }
+      return const [];
   }
 });

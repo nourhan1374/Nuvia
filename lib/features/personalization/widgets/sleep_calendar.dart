@@ -38,8 +38,11 @@ class _SleepCalendarState extends ConsumerState<SleepCalendar> {
         children: [
           Row(
             children: [
-              Text('Your sleep calendar', style: AppText.display(15.5)),
-              const Spacer(),
+              Expanded(
+                child: Text('Your sleep calendar',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.display(15.5)),
+              ),
+              const SizedBox(width: 8),
               Text('${monthShort[today.month - 1]} ${today.year}', style: AppText.body(12)),
             ],
           ),

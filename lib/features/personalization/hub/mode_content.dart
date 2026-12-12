@@ -6,7 +6,6 @@ import 'content/caretaker_content.dart';
 import 'content/couple_content.dart';
 import 'content/elderly_content.dart';
 import 'content/shift_content.dart';
-import 'content/standard_content.dart';
 import 'content/student_content.dart';
 import 'content/travel_content.dart';
 
@@ -70,7 +69,7 @@ class ModeContent {
   final List<IconData> icons;
   final List<HubSection> sections;
 
-  static ModeContent of(String id) => _all[id] ?? _all['standard']!;
+  static ModeContent of(String id) => _all[id] ?? _all['student']!;
 
   static const ageBands = ['0–1 yrs', '2–4 yrs', '5–8 yrs'];
 
@@ -83,7 +82,6 @@ class ModeContent {
 
   // Each mode's content lives in content/<mode>_content.dart.
   static const _all = <String, ModeContent>{
-    'standard': standardContent,
     'student': studentContent,
     'athlete': athleteContent,
     'shift': shiftContent,

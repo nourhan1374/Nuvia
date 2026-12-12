@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/api/providers.dart';
 import '../../../../core/models/sleep_mode.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -11,56 +10,6 @@ import '../../state/mode_insight_providers.dart';
 import '../../state/personalization_models.dart';
 import '../../state/personalization_providers.dart';
 import 'program_common.dart';
-
-/// Standard mode (not described in the SRS mode list): weekly sleep balance
-/// against the goal and the bedtime that came with the best nights.
-class StandardPanel extends ConsumerWidget {
-  const StandardPanel({super.key, required this.mode});
-  final SleepMode mode;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(standardInsightProvider);
-    final week = ref.watch(scheduleInsightProvider);
-    final schedule = ref.watch(scheduleProvider);
-    final accent = mode.colors.first;
-
-    return ProgramCard(
-      icon: Icons.balance_rounded,
-      title: 'Weekly sleep balance',
-      subtitle: 'Last ${s.nights} nights vs your goal',
-      color: accent,
-      badge: const EstimateBadge(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InfoLine('Sleep debt', s.debtMin == 0 ? 'None' : '${s.debtMin ~/ 60}h ${s.debtMin % 60}m',
-              color: s.debtMin >= 120 ? AppColors.amber : null),
-          InfoLine('Nights reaching the goal', '${week.goalMetNights} of ${week.nights}'),
-          InfoLine('Bedtime regularity', '${week.consistency}/100'),
-          if (s.bestBedtime != null) ...[
-            InfoLine('Best nights started around', tod(s.bestBedtime!), color: AppColors.mint),
-            if (tod(s.bestBedtime!) != tod(schedule.bedtime))
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () {
-                    ref
-                        .read(personalizationControllerProvider)
-                        .setSchedule(SleepSchedule(s.bestBedtime!, schedule.wake));
-                    showNuviaSnack(context, 'Bedtime set to ${tod(s.bestBedtime!)}');
-                  },
-                  icon: Icon(Icons.check_rounded, size: 16, color: accent),
-                  label: Text('Use as my bedtime', style: AppText.body(13, color: accent, weight: FontWeight.w700)),
-                ),
-              ),
-          ],
-          const Hint('Sleep debt adds up the minutes each night fell short of your goal. A pattern, not a diagnosis.'),
-        ],
-      ),
-    );
-  }
-}
 
 /// Caretaker mode (CR01–CR04 describe the caretaker role): a limited summary
 /// for each person who agreed to share — occupancy, bed exits and alerts,

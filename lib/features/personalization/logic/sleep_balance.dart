@@ -2,15 +2,19 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/models/sleep_night.dart';
-import '../baseline.dart';
-import '../schedule_math.dart';
+import '../../../core/models/sleep_night.dart';
+import 'baseline.dart';
+import 'schedule_math.dart';
 
-// ───────────────────────── Standard (not in the SRS mode list) ─────────────────────────
+// ───────────────────────── Weekly sleep balance (every mode) ─────────────────────────
+
+// Came from the former Standard mode, which was removed because it is not one
+// of the SRS modes. Sleep debt and the best bedtime help in every mode, so the
+// Modes tab now shows them whatever mode is active.
 
 @immutable
-class StandardInsight {
-  const StandardInsight(
+class SleepBalance {
+  const SleepBalance(
       {required this.debtMin, required this.bestBedtime, required this.bestScore, required this.nights});
 
   /// Sleep missed against the goal over the last 7 nights (0 if none).
@@ -22,7 +26,7 @@ class StandardInsight {
   final int nights;
 }
 
-StandardInsight standardInsight(List<SleepNight> history, double goalHours) {
+SleepBalance sleepBalance(List<SleepNight> history, double goalHours) {
   final week = history.take(7).toList();
   final goal = (goalHours * 60).round();
   final debt = week.fold<int>(0, (a, n) => a + math.max(0, goal - n.durationMin));
@@ -41,7 +45,7 @@ StandardInsight standardInsight(List<SleepNight> history, double goalHours) {
       best = slot;
     }
   });
-  return StandardInsight(
+  return SleepBalance(
     debtMin: debt,
     bestBedtime: best == null ? null : timeFromMinutes(best!),
     bestScore: best == null ? null : bestAvg.round(),

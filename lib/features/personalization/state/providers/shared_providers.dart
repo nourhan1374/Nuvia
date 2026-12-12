@@ -29,7 +29,8 @@ final modeSensitivityProvider = Provider.family<AlertSensitivity, String>((ref, 
 
 /// History the baseline may learn from (travel nights removed, MR18).
 final baselineHistoryProvider = Provider<List<SleepNight>>((ref) {
-  return baselineNights(ref.watch(historyProvider), trip: ref.watch(modeProgramsProvider).trip);
+  final programs = ref.watch(modeProgramsProvider);
+  return baselineNights(ref.watch(historyProvider), trip: programs.trip, pastTrips: programs.pastTrips);
 });
 
 /// Nights left out of the baseline because of a trip.
@@ -40,6 +41,15 @@ final excludedTravelNightsProvider = Provider<int>(
 final personalBaselineProvider = Provider<PersonalBaseline>(
   (ref) => PersonalBaseline.compute(ref.watch(baselineHistoryProvider)),
 );
+
+// ───────────────────────── Weekly sleep balance ─────────────────────────
+
+/// Sleep debt and best bedtime over the last week, against the active mode's
+/// goal. Shown in every mode (it used to belong to the removed Standard mode).
+final sleepBalanceProvider = Provider<SleepBalance>((ref) => sleepBalanceFor(ref, ref.watch(sleepGoalProvider)));
+
+/// The same balance against a given goal (a mode's own goal in its space).
+SleepBalance sleepBalanceFor(Ref ref, double goalHours) => sleepBalance(ref.watch(historyProvider), goalHours);
 
 // ───────────────────────── Notices (what would be sent) ─────────────────────────
 

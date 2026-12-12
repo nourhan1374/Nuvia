@@ -114,9 +114,11 @@ class ScheduleEditor extends StatelessWidget {
                 children: [
                   Icon(Icons.auto_fix_high_rounded, size: 16, color: linkColor),
                   const SizedBox(width: 6),
-                  Text(
-                    'Fit bedtime to my goal (${tod(fitted)})',
-                    style: AppText.body(12.5, color: linkColor, weight: FontWeight.w700),
+                  Flexible(
+                    child: Text(
+                      'Fit bedtime to my goal (${tod(fitted)})',
+                      style: AppText.body(12.5, color: linkColor, weight: FontWeight.w700),
+                    ),
                   ),
                 ],
               ),

@@ -87,11 +87,7 @@ class _ModeDetailScreenState extends ConsumerState<ModeDetailScreen> {
       return;
     }
     showNuviaSnack(context, '${_mode.name} mode is on — welcome to your space');
-    if (_mode.id == 'standard') {
-      if (context.canPop()) context.pop();
-    } else {
-      context.go('/hub/${_mode.id}'); // every mode opens its own space
-    }
+    context.go('/hub/${_mode.id}'); // every mode opens its own space
   }
 
   @override

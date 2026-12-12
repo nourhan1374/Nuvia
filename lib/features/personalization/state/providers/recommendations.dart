@@ -196,18 +196,19 @@ final modeRecommendationsProvider = Provider.family<List<ModeRecommendation>, St
         }
       }
     default:
-      {
-        final s = ref.watch(standardInsightProvider);
-        if (s.debtMin >= 60) {
-          recs.add(ModeRecommendation(Icons.battery_charging_full_rounded, 'Go to bed 20 minutes earlier',
-              'You are about ${s.debtMin ~/ 60}h ${s.debtMin % 60}m short of your goal over the last ${s.nights} nights.',
-              color: AppColors.amber));
-        }
-        if (s.bestBedtime != null) {
-          recs.add(ModeRecommendation(Icons.star_rounded, 'Your best nights start around ${tod(s.bestBedtime!)}',
-              'Average score ${s.bestScore} when you went to bed then. A possible pattern, not a rule.'));
-        }
-      }
+      break;
+  }
+
+  // From the former Standard mode: a clear sleep debt is worth one line in any
+  // mode about the user's own sleep, when the mode has room for it. Baby &
+  // Parent and Caretaker are about other people's nights, so they skip it.
+  if (recs.length < 3 && modeId != 'baby' && modeId != 'caretaker' && modeId != 'doctor') {
+    final b = sleepBalanceFor(ref, goal);
+    if (b.debtMin >= 60) {
+      recs.add(ModeRecommendation(Icons.battery_charging_full_rounded, 'Go to bed 20 minutes earlier',
+          'You are about ${b.debtMin ~/ 60}h ${b.debtMin % 60}m short of your goal over the last ${b.nights} nights.',
+          color: AppColors.amber));
+    }
   }
   return recs;
 });

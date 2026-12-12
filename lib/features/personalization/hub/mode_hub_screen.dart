@@ -19,6 +19,7 @@ import '../widgets/programs/mode_program_panel.dart';
 import 'mode_content.dart';
 import 'mode_motif.dart';
 import 'widgets/hub_cards.dart';
+import 'widgets/hub_tips.dart';
 
 /// The personal "space" of a mode: its own colours, motion, stats and content.
 class ModeHubScreen extends ConsumerStatefulWidget {
@@ -88,12 +89,21 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
                   ),
                   ModeProgramPanel(mode: mode),
                   AlertSensitivityNote(mode: mode),
+                  // Tips, how-tos and stories: compact and collapsed until opened,
+                  // so they never push the mode's own tools off the screen.
                   if (isBaby) ...[
                     const SectionHeader('Stories & games for tonight'),
                     FadeSlideIn(delay: stagger(1), child: _parentControls(mode, content)),
-                  ],
-                  for (var s = 0; s < content.sections.length; s++)
-                    ..._section(content.sections[s], mode, s),
+                    const SizedBox(height: 10),
+                  ] else if (content.sections.isNotEmpty)
+                    const SectionHeader('Tips & tricks'),
+                  for (final section in content.sections)
+                    CompactTipsSection(
+                      key: ValueKey('tips-${section.title}'),
+                      section: section,
+                      items: section.items.where(_visible).toList(),
+                      mode: mode,
+                    ),
                   const SizedBox(height: 24),
                   OutlineButtonX(
                     label: 'Mode settings',
@@ -208,23 +218,15 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
     );
   }
 
-  /// Baby & Parent: pick the child's age and tonight's difficulty. The stories,
-  /// games and tips below are filtered by both. The age is the same setting as
-  /// in the child-bed setup card.
+  /// Baby & Parent: tonight's difficulty. The stories and games below are
+  /// filtered by it and by the child's age, which is set once in the child
+  /// profile card above (the same saved value, never a second copy).
   Widget _parentControls(SleepMode mode, ModeContent content) {
     final shown = [for (final sec in content.sections) ...sec.items.where(_visible)].length;
     return GlassCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("Your child's age", style: AppText.body(12.5, color: AppColors.textHi, weight: FontWeight.w700)),
-          const SizedBox(height: 10),
-          SegmentedPill(
-            options: ModeContent.ageBands,
-            index: _age,
-            onChanged: (i) => ref.read(modeProgramsProvider.notifier).updateBaby((b) => b.copyWith(ageBand: i)),
-          ),
-          const SizedBox(height: 16),
           Text('What is hardest right now?', style: AppText.body(12.5, color: AppColors.textHi, weight: FontWeight.w700)),
           const SizedBox(height: 10),
           Wrap(
@@ -240,7 +242,7 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 250),
             child: Text(
-              '$shown ideas below for ${ModeContent.ageBands[_age]}',
+              '$shown ideas below for ${ModeContent.ageBands[_age]} (age from the child profile)',
               key: ValueKey('$shown-$_age-$_challenge'),
               style: AppText.body(12, color: mode.colors.first, weight: FontWeight.w700),
             ),
@@ -266,43 +268,5 @@ class _ModeHubScreenState extends ConsumerState<ModeHubScreen> {
         child: Text(label, style: AppText.body(12.5, color: on ? Colors.white : AppColors.textMid, weight: FontWeight.w600)),
       ),
     );
-  }
-
-  List<Widget> _section(HubSection section, SleepMode mode, int index) {
-    final items = section.items.where(_visible).toList();
-    if (items.isEmpty) return const [];
-    return [
-      SectionHeader(section.title),
-      Padding(
-        padding: const EdgeInsets.only(left: 4, bottom: 12, top: 0),
-        child: Text(section.subtitle, style: AppText.body(12.5)),
-      ),
-      if (section.layout == HubLayout.carousel)
-        FadeSlideIn(
-          key: ValueKey('${section.title}_${_age}_$_challenge'),
-          delay: stagger(2 + index),
-          child: SizedBox(
-            height: 204,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (context, i) => HubCarouselCard(item: items[i], mode: mode),
-            ),
-          ),
-        )
-      else
-        for (var i = 0; i < items.length; i++)
-          FadeSlideIn(
-            key: ValueKey('${section.title}_${items[i].title}_${_age}_$_challenge'),
-            delay: stagger(i),
-            offset: const Offset(0.06, 0),
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: HubListTile(item: items[i], mode: mode),
-            ),
-          ),
-    ];
   }
 }

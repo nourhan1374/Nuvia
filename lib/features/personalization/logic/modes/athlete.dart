@@ -80,6 +80,9 @@ class TrainingLink {
 
   /// This week's load is clearly above the previous three weeks' average.
   bool get loadSpike => usualWeekLoad > 0 && weekLoad > usualWeekLoad * 1.3;
+
+  /// This week against a usual week (1 = the same). Null without a usual week.
+  double? get loadRatio => usualWeekLoad > 0 ? weekLoad / usualWeekLoad : null;
 }
 
 TrainingLink trainingLink({
@@ -252,4 +255,59 @@ List<PlanDay> trainingPlan({
     previous = chosen ?? (i == 0 ? (loggedOn(d) ?? level) : level);
   }
   return plan;
+}
+
+// ───────────────────────── Training & recovery chart ─────────────────────────
+
+/// One day of the training-and-recovery chart.
+@immutable
+class LoadDay {
+  const LoadDay({required this.day, required this.load, this.top, this.sessions = 0, this.recoveryNext});
+  final DateTime day;
+
+  /// Sum of minutes × intensity for that day (0 = no training).
+  final double load;
+
+  /// The hardest session of the day, for the bar colour.
+  final TrainingIntensity? top;
+  final int sessions;
+
+  /// Recovery estimate of the night after this day (null: not slept yet,
+  /// no night recorded, or the baseline is still being learned).
+  final double? recoveryNext;
+}
+
+/// The last [days] days, oldest first: each day's training load and the
+/// recovery estimate of the night that followed it (MR10).
+List<LoadDay> loadAndRecovery({
+  required List<SleepNight> history,
+  required List<TrainingSession> sessions,
+  required PersonalBaseline baseline,
+  required DateTime now,
+  int days = 7,
+}) {
+  final today = dayOnly(now);
+  return [
+    for (var i = days - 1; i >= 0; i--)
+      () {
+        final d = DateTime(today.year, today.month, today.day - i);
+        final onDay = [
+          for (final s in sessions)
+            if (dayOnly(s.date) == d) s
+        ];
+        TrainingIntensity? top;
+        for (final s in onDay) {
+          if (top == null || s.intensity.index > top.index) top = s.intensity;
+        }
+        final night = nightOn(history, DateTime(d.year, d.month, d.day + 1));
+        final r = night == null ? null : recoveryFor(night, baseline);
+        return LoadDay(
+          day: d,
+          load: onDay.fold<double>(0, (a, s) => a + s.load),
+          top: top,
+          sessions: onDay.length,
+          recoveryNext: r != null && r.available ? r.score.toDouble() : null,
+        );
+      }(),
+  ];
 }

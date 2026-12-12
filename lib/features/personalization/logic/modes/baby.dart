@@ -2,13 +2,29 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/models/sleep_night.dart';
 import '../baseline.dart';
+import 'elderly.dart';
 
 // ───────────────────────── Baby / Parent (MR27–MR30) ─────────────────────────
 
 @immutable
 class ChildNight {
-  const ChildNight({required this.slept, required this.wakings, required this.bedExits, required this.wakeTimes});
+  const ChildNight({
+    required this.slept,
+    required this.wakings,
+    required this.bedExits,
+    required this.wakeTimes,
+    this.date,
+    this.minutes = 0,
+    this.exitTimes = const {},
+  });
   final String slept;
+
+  /// The morning the night ended, and how long the child slept.
+  final DateTime? date;
+  final int minutes;
+
+  /// Which of [wakeTimes] were bed exits.
+  final Set<DateTime> exitTimes;
   final int wakings;
   final int bedExits;
   final List<DateTime> wakeTimes;
@@ -22,8 +38,20 @@ ChildNight childNightOf(SleepNight n) {
     wakings: wakes.length,
     bedExits: n.bedExits,
     wakeTimes: [for (final w in wakes) n.bedtime.add(Duration(minutes: w.startMin.round()))],
+    date: DateTime(n.date.year, n.date.month, n.date.day),
+    minutes: n.durationMin,
+    exitTimes: {for (final e in bedExitsOf(n)) e.leftAt},
   );
 }
+
+/// Recommended sleep per 24 hours (naps included) for each age band, in
+/// hours, from paediatric sleep guidance. Night sleep is usually a little less.
+/// 0 = 0–1 yrs, 1 = 2–4 yrs, 2 = 5–8 yrs.
+(int, int) recommendedSleepHours(int ageBand) => switch (ageBand) {
+      0 => (12, 16),
+      1 => (10, 14),
+      _ => (9, 12),
+    };
 
 /// MR29: the parent's own wake-ups this week compared with their baseline.
 @immutable

@@ -80,9 +80,8 @@ class _ChangeModeScreenState extends ConsumerState<ChangeModeScreen> {
       return;
     }
     showNuviaSnack(context, "You're now in ${next.name} mode");
-    // Same destinations as activating from a mode's details: Standard has no
-    // themed space, every other mode opens its own.
-    context.go(next.id == 'standard' ? '/modes' : '/hub/${next.id}');
+    // Same destination as activating from a mode's details: the mode's own space.
+    context.go('/hub/${next.id}');
   }
 
   static String _hours(double h) => h.toStringAsFixed(h % 1 == 0 ? 0 : 1);
