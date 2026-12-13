@@ -6,8 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/providers.dart';
-import '../../core/export/csv_export.dart';
-import '../../core/export/sleep_csv.dart';
 import '../../core/models/user_profile.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -30,8 +28,8 @@ class ProfileScreen extends ConsumerWidget {
     final user = ref.watch(userProvider);
     final devices = ref.watch(devicesProvider);
     final settings = ref.watch(settingsProvider);
-    final lang = ref.watch(languageProvider);
     final metric = settings['metric_units'] ?? true;
+    final active = ref.watch(activeModeProvider);
 
     Widget toggle(String key, IconData icon, String title, String subtitle, Color color) => _SettingTile(
           icon: icon,
@@ -93,10 +91,12 @@ class ProfileScreen extends ConsumerWidget {
                                   if (isDoctor)
                                     const ChipTag('Doctor account', color: AppColors.teal, icon: Icons.medical_services_rounded)
                                   else
-                                    Builder(builder: (context) {
-                                      final active = ref.watch(activeModeProvider);
-                                      return ChipTag('${active.name} mode', color: active.colors.first, icon: active.icon);
-                                    }),
+                                    // Scales down instead of overflowing for long mode names or large text.
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: ChipTag('${active.name} mode', color: active.colors.first, icon: active.icon),
+                                    ),
                                 ],
                               ),
                             ),
@@ -170,20 +170,17 @@ class ProfileScreen extends ConsumerWidget {
                   ),
 
                   const SectionHeader('Sleep mode'),
-                  Builder(builder: (context) {
-                    final active = ref.watch(activeModeProvider);
-                    return GlassCard(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: _SettingTile(
-                        icon: active.icon,
-                        color: active.colors.first,
-                        title: active.name,
-                        subtitle: active.tagline,
-                        trailing: Text('Change', style: AppText.body(13, color: AppColors.lavender, weight: FontWeight.w700)),
-                        onTap: () => context.push('/modes/change'),
-                      ),
-                    );
-                  }),
+                  GlassCard(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: _SettingTile(
+                      icon: active.icon,
+                      color: active.colors.first,
+                      title: active.name,
+                      subtitle: active.tagline,
+                      trailing: Text('Change', style: AppText.body(13, color: AppColors.lavender, weight: FontWeight.w700)),
+                      onTap: () => context.push('/modes/change'),
+                    ),
+                  ),
 
                   const SectionHeader('My mattresses'),
                   for (var i = 0; i < devices.length; i++)
@@ -211,71 +208,35 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ],
 
-                const SectionHeader('Notifications'),
-                GlassCard(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Column(children: isDoctor
-                      ? [
-                          toggle('guardian_alerts', Icons.shield_rounded, 'Patient alerts', 'When a patient\'s Guardian flags something', AppColors.coral),
-                          toggle('weekly_summary', Icons.calendar_month_rounded, 'Weekly patient digest', 'Every Sunday', AppColors.sky),
-                        ]
-                      : [
-                          toggle('guardian_alerts', Icons.shield_rounded, 'Guardian alerts', 'Unusual patterns during the night', AppColors.coral),
-                          toggle('morning_report', Icons.wb_twilight_rounded, 'Morning report', 'Your sleep summary when you wake', AppColors.amber),
-                          toggle('bedtime_reminder', Icons.alarm_rounded, 'Bedtime reminder', 'A gentle nudge to wind down', AppColors.lavender),
-                          toggle('weekly_summary', Icons.calendar_month_rounded, 'Weekly summary', 'Trends every Sunday', AppColors.sky),
-                        ]),
-                ),
-
-                if (!isDoctor) ...[
-                  const SectionHeader('Privacy'),
+                // Doctors keep their two notification switches here (the
+                // Settings section below is for sleep users).
+                if (isDoctor) ...[
+                  const SectionHeader('Notifications'),
                   GlassCard(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Column(children: [
-                      toggle('share_doctor', Icons.medical_services_rounded, 'Share with my doctor', 'Doctor dashboard can view your reports', AppColors.teal),
-                      toggle('improve_models', Icons.science_rounded, 'Help improve NUVIA', 'Use anonymised data to train models', AppColors.sky),
-                      _SettingTile(
-                        icon: Icons.download_rounded,
-                        color: AppColors.mint,
-                        title: 'Download my data',
-                        subtitle: 'All sessions as a CSV file',
-                        trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textLow),
-                        // Opens the table preview; Save downloads it on web, shares it on phones.
-                        onTap: () => showCsvSheet(
-                          context,
-                          fileName: csvFileName('all-sessions'),
-                          csv: SleepCsv.summary(ref.read(historyProvider)),
-                        ),
-                      ),
+                      toggle('guardian_alerts', Icons.shield_rounded, 'Patient alerts', 'When a patient\'s Guardian flags something', AppColors.coral),
+                      toggle('weekly_summary', Icons.calendar_month_rounded, 'Weekly patient digest', 'Every Sunday', AppColors.sky),
                     ]),
                   ),
                 ],
 
-                const SectionHeader('Preferences'),
-                GlassCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Language', style: AppText.label),
-                      const SizedBox(height: 10),
-                      SegmentedPill(
-                        options: const ['English', 'العربية'],
-                        index: lang,
-                        onChanged: (i) => ref.read(languageProvider.notifier).state = i,
-                      ),
-                      const SizedBox(height: 18),
-                      Text('Units', style: AppText.label),
-                      const SizedBox(height: 10),
-                      SegmentedPill(
-                        options: const ['Metric', 'Imperial'],
-                        index: metric ? 0 : 1,
-                        onChanged: (i) {
-                          if ((i == 0) != metric) ref.read(settingsProvider.notifier).toggle('metric_units');
-                        },
-                      ),
-                    ],
+                // ── Settings: notifications & alarms, privacy and preferences
+                //    live on their own pages (Profile → Settings).
+                if (!isDoctor) ...[
+                  const SizedBox(height: 26),
+                  GlassCard(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: _SettingTile(
+                      icon: Icons.settings_rounded,
+                      color: AppColors.lavender,
+                      title: 'Settings',
+                      subtitle: 'Notifications & alarms · Privacy · Preferences',
+                      trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textLow),
+                      onTap: () => context.push('/settings'),
+                    ),
                   ),
-                ),
+                ],
 
                 // ── Account actions, kept apart from everyday settings
                 const SizedBox(height: 28),
@@ -326,6 +287,7 @@ class ProfileScreen extends ConsumerWidget {
     var height = user.heightCm.toDouble();
     var weight = user.weightKg.toDouble();
     final isDoctor = user.isDoctor; // doctors: optional name only
+    final metric = ref.read(settingsProvider)['metric_units'] ?? true;
     String? formError;
     showModalBottomSheet<void>(
       context: context,
@@ -400,8 +362,25 @@ class ProfileScreen extends ConsumerWidget {
                     },
                   ),
                   const SizedBox(height: 14),
-                  _SliderRow(label: 'Height', value: height, min: 80, max: 220, unit: 'cm', onChanged: (v) => setSheet(() => height = v)),
-                  _SliderRow(label: 'Weight', value: weight, min: 15, max: 200, unit: 'kg', onChanged: (v) => setSheet(() => weight = v)),
+                  // Stored in cm / kg; shown in the units chosen in Settings → Preferences.
+                  _SliderRow(
+                    label: 'Height',
+                    value: height,
+                    min: 80,
+                    max: 220,
+                    unit: 'cm',
+                    format: metric ? null : (v) => '${(v / 2.54).round()} in',
+                    onChanged: (v) => setSheet(() => height = v),
+                  ),
+                  _SliderRow(
+                    label: 'Weight',
+                    value: weight,
+                    min: 15,
+                    max: 200,
+                    unit: 'kg',
+                    format: metric ? null : (v) => '${(v * 2.2046).round()} lb',
+                    onChanged: (v) => setSheet(() => weight = v),
+                  ),
                   ],
                   if (formError != null)
                     Padding(
@@ -782,11 +761,15 @@ class _SliderRow extends StatelessWidget {
     required this.max,
     required this.unit,
     required this.onChanged,
+    this.format,
   });
   final String label;
   final double value, min, max;
   final String unit;
   final ValueChanged<double> onChanged;
+
+  /// Shows the value in other units (the slider itself stays in [unit]).
+  final String Function(double value)? format;
 
   @override
   Widget build(BuildContext context) {
@@ -796,7 +779,7 @@ class _SliderRow extends StatelessWidget {
         Expanded(child: Slider(value: value, min: min, max: max, onChanged: onChanged)),
         SizedBox(
           width: 64,
-          child: Text('${value.round()} $unit', textAlign: TextAlign.right, style: AppText.body(13, weight: FontWeight.w700)),
+          child: Text(format?.call(value) ?? '${value.round()} $unit', textAlign: TextAlign.right, style: AppText.body(13, weight: FontWeight.w700)),
         ),
       ],
     );

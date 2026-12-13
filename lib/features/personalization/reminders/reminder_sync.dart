@@ -75,17 +75,22 @@ class ReminderSync with WidgetsBindingObserver {
   List<PlannedReminder> plan(DateTime now) {
     final user = _ref.read(userProvider);
     if (user.email.trim().isEmpty || user.isDoctor) return const [];
+    // Settings → Notifications & alarms: the master switch pauses every reminder.
+    if (!(_ref.read(settingsProvider)['notifications_enabled'] ?? true)) return const [];
     final schedule = _ref.read(scheduleProvider);
     final programs = _ref.read(modeProgramsProvider);
+    // Mode reminders follow the active mode: a saved trip or rota only sends
+    // reminders while Travel or Shift Worker is the mode in use.
+    final modeId = _ref.read(activeModeIdProvider);
     return planReminders(
       now: now,
       bedtime: schedule.bedtime,
       windDownLeadMin: _ref.read(sleepRoutineProvider).windDownLeadMin,
       windDownOn: _ref.read(bedtimeReminderOnProvider),
       jetLag: programs.trip == null ? const <JetLagDay>[] : _ref.read(jetLagPlanProvider),
-      jetLagOn: _ref.read(modePrefsProvider('travel')).isOn('Daily shift reminder'),
+      jetLagOn: modeId == 'travel' && _ref.read(modePrefsProvider('travel')).isOn('Daily shift reminder'),
       shifts: programs.shifts,
-      napOn: _ref.read(modePrefsProvider('shift')).isOn('Pre-shift nap'),
+      napOn: modeId == 'shift' && _ref.read(modePrefsProvider('shift')).isOn('Pre-shift nap'),
       shiftGoalHours: _ref.read(modePrefsProvider('shift')).goalHours,
     );
   }
@@ -177,6 +182,8 @@ final reminderSyncProvider = Provider<ReminderSync>((ref) {
   ref.listen(bedtimeReminderOnProvider, again);
   ref.listen(modeProgramsProvider, again);
   ref.listen(modePreferencesProvider, again);
+  ref.listen(activeModeIdProvider, again);
+  ref.listen<bool?>(settingsProvider.select((s) => s['notifications_enabled']), again);
   if (ref.read(reminderSchedulerProvider).isSupported) {
     sync.observeLifecycle();
     unawaited(ref.read(reminderSchedulerProvider).init().then((_) => sync.requestSync()));
