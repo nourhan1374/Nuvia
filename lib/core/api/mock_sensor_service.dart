@@ -26,6 +26,7 @@ class MockSensorService {
   double _breathPhase = 0;
   double _beatPhase = 0;
   int _turning = 0;
+  int _exits = 0;
 
   // ───────────── 1 Hz packets ─────────────
   Stream<List<SensorPacket>> watchPackets() async* {
@@ -46,14 +47,21 @@ class MockSensorService {
   SensorPacket _next(DateTime time) {
     _tick++;
     final t = _tick.toDouble();
-    if (_tick % 17 == 0) _turning = 3; // a short turn-over every ~17 s
-    final moving = _turning > 0;
+    // A short trip out of bed: about a minute after opening, then every 5 min.
+    final phase = _tick % 300;
+    final away = phase >= 120 && phase < 135;
+    if (phase == 120) _exits++;
+    // A spell of fast heart rate while lying still (about two minutes after
+    // opening, then every 5 min), so the automatic alerts can be seen.
+    final racing = phase >= 170 && phase < 200;
+    if (!away && !racing && _tick % 17 == 0) _turning = 3; // a short turn-over every ~17 s
+    final moving = !away && _turning > 0;
     if (_turning > 0) _turning--;
 
-    _hr = 61 + 4 * math.sin(t / 11) + _rnd.nextDouble() * 1.6 + (moving ? 7 : 0);
+    _hr = 61 + 4 * math.sin(t / 11) + _rnd.nextDouble() * 1.6 + (moving ? 7 : 0) + (racing ? 24 : 0);
     _rr = 15 + 1.3 * math.sin(t / 14) + _rnd.nextDouble() * 0.5;
 
-    final snoring = !moving && math.sin(t / 6) > 0.55;
+    final snoring = !away && !moving && math.sin(t / 6) > 0.55;
     if (snoring && _rnd.nextDouble() < 0.3) _snores++;
     final cough = _rnd.nextDouble() < 0.012;
     if (cough) _coughs++;
@@ -62,6 +70,7 @@ class MockSensorService {
     final fsr = List<double>.generate(kFsrZones.length, (i) {
       final b = base[i % base.length];
       final shift = moving ? (i.isEven ? -3.0 : 3.0) * math.sin(t) : 0.0;
+      if (away) return _rnd.nextDouble() * 0.2; // empty bed: just sensor noise
       return math.max(0.0, b + shift + (_rnd.nextDouble() - 0.5) * 0.8);
     });
 
@@ -69,11 +78,11 @@ class MockSensorService {
       time: time,
       heartRate: _hr,
       respiration: _rr,
-      movement: moving ? 0.55 + _rnd.nextDouble() * 0.4 : _rnd.nextDouble() * 0.12,
-      accelRms: moving ? 18 + _rnd.nextDouble() * 10 : 3.5 + _rnd.nextDouble(),
+      movement: away ? 0 : (moving ? 0.55 + _rnd.nextDouble() * 0.4 : _rnd.nextDouble() * 0.12),
+      accelRms: away ? 0.8 + _rnd.nextDouble() * 0.4 : (moving ? 18 + _rnd.nextDouble() * 10 : 3.5 + _rnd.nextDouble()),
       fsrKg: fsr,
-      occupied: true,
-      bedExits: 0,
+      occupied: !away,
+      bedExits: _exits,
       soundDb: (snoring ? 48 : 33) + 4 * math.sin(t / 2.5) + (cough ? 18 : 0) + _rnd.nextDouble() * 2,
       snoringNow: snoring,
       snoreCount: _snores,

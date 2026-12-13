@@ -12,6 +12,8 @@ import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/mattress_scene.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/sensor_chart.dart';
+import 'live_sensors_screen.dart' show kLiveMaxWidth;
+import 'widgets/live_alerts_ui.dart';
 import 'widgets/mode_spotlight.dart';
 import 'widgets/sensor_widgets.dart';
 
@@ -35,11 +37,17 @@ class HomeScreen extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
-        child: switch (state) {
-          2 => const _Dashboard(),
-          1 => ConnectionErrorView(onRetry: () => ref.invalidate(liveWindowProvider)),
-          _ => const _Connecting(),
-        },
+        // Same phone-width column as the Live screen on wide screens.
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kLiveMaxWidth),
+            child: switch (state) {
+              2 => const _Dashboard(),
+              1 => ConnectionErrorView(onRetry: () => ref.invalidate(liveWindowProvider)),
+              _ => const _Connecting(),
+            },
+          ),
+        ),
       ),
     );
   }
@@ -56,7 +64,9 @@ class _Dashboard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const FadeSlideIn(child: _Header()),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
+          const FadeSlideIn(child: LiveAlertBanner()),
+          const SizedBox(height: 14),
           FadeSlideIn(delay: stagger(1), child: const _HeroCard()),
           const SizedBox(height: 14),
           FadeSlideIn(delay: stagger(2), child: const _ScheduleToggles()),
