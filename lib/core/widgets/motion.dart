@@ -134,8 +134,12 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
   }
 
   @override
-  Widget build(BuildContext context) =>
-      FadeTransition(opacity: _fade, child: SlideTransition(position: _slide, child: widget.child));
+  Widget build(BuildContext context) {
+    // "Reduce motion" (the phone's or NUVIA's own, see Settings → Preferences):
+    // show the content straight away.
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return widget.child;
+    return FadeTransition(opacity: _fade, child: SlideTransition(position: _slide, child: widget.child));
+  }
 }
 
 Duration stagger(int i, {int base = 60, int step = 70}) => Duration(milliseconds: base + step * i);

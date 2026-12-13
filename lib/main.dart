@@ -10,6 +10,7 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'features/personalization/reminders/reminder_scheduler.dart';
 import 'features/personalization/reminders/reminder_sync.dart';
+import 'features/settings/state/app_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,11 +40,25 @@ class NuviaApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
+    final display = ref.watch(appSettingsProvider.select((s) => (s.textScale, s.reduceMotion)));
     return MaterialApp.router(
       title: 'NUVIA',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
       routerConfig: router,
+      // Settings → Preferences: text size on top of the phone's own setting,
+      // and "Reduce motion" on top of the phone's accessibility setting.
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        final (scale, reduceMotion) = display;
+        return MediaQuery(
+          data: mq.copyWith(
+            textScaler: scale == 1.0 ? mq.textScaler : TextScaler.linear(mq.textScaler.scale(1) * scale),
+            disableAnimations: mq.disableAnimations || reduceMotion,
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
     );
   }
 }

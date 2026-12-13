@@ -15,6 +15,11 @@ import '../../features/personalization/change_mode_screen.dart';
 import '../../features/personalization/hub/mode_hub_screen.dart';
 import '../../features/personalization/mode_detail_screen.dart';
 import '../../features/personalization/modes_screen.dart';
+import '../../features/settings/alarm_sound_screen.dart';
+import '../../features/settings/notifications_settings_screen.dart';
+import '../../features/settings/preferences_screen.dart';
+import '../../features/settings/privacy_screen.dart';
+import '../../features/settings/settings_screen.dart';
 import '../../features/sleep_analytics/history_screen.dart';
 import '../../features/user_management/device_setup_screen.dart';
 import '../../features/user_management/forgot_password_screen.dart';
@@ -43,6 +48,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (c, s) => _slideUp(s, DeviceSetupScreen(serial: s.uri.queryParameters['serial'])),
       ),
       GoRoute(path: '/profile', pageBuilder: (c, s) => _slideUp(s, const ProfileScreen())),
+
+      // ── Settings, opened from Profile (not a bottom-bar tab). Flat top-level
+      //    routes like '/profile', so each page is pushed on its own above the
+      //    tab shell and Back returns to the page before it.
+      GoRoute(path: '/settings', pageBuilder: (c, s) => _slideUp(s, const SettingsScreen())),
+      GoRoute(
+        path: '/settings/notifications',
+        pageBuilder: (c, s) => _slideUp(s, const NotificationsSettingsScreen()),
+      ),
+      GoRoute(
+        path: '/settings/notifications/sound', // ?collection=child: the Baby & Parent sounds
+        pageBuilder: (c, s) => _slideUp(s, AlarmSoundScreen(child: s.uri.queryParameters['collection'] == 'child')),
+      ),
+      GoRoute(path: '/settings/privacy', pageBuilder: (c, s) => _slideUp(s, const PrivacyScreen())),
+      GoRoute(path: '/settings/preferences', pageBuilder: (c, s) => _slideUp(s, const PreferencesScreen())),
 
       // ── Doctor mode (full-screen dashboard, no patient bottom bar)
       GoRoute(

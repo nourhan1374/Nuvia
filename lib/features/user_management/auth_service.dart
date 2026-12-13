@@ -7,6 +7,7 @@ import '../../core/api/providers.dart';
 import '../../core/models/user_profile.dart';
 import '../personalization/reminders/reminder_sync.dart';
 import '../personalization/state/personalization_sync.dart';
+import '../settings/state/app_settings.dart';
 
 class AuthResult {
   const AuthResult.ok() : error = null;
@@ -217,6 +218,7 @@ class AuthService {
   void deleteAccount() {
     final email = _ref.read(userProvider).email;
     _ref.read(personalizationSyncProvider).forget(email);
+    forgetAccountSettings(_ref, email); // Settings: notifications, alarm sound, preferences
     _accounts.remove(_key(email));
     _save();
     _reset();

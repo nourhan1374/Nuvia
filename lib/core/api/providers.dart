@@ -7,6 +7,7 @@ import '../models/sensor_packet.dart';
 import '../models/sleep_mode.dart';
 import '../models/sleep_night.dart';
 import '../models/user_profile.dart';
+import 'account_store.dart';
 import 'api_client.dart';
 import 'mock_repository.dart';
 import 'mock_sensor_service.dart';
@@ -29,23 +30,47 @@ const kOnboardingSeenKey = 'onboarding_seen';
 /// Starts empty: the user pairs their own mattress (see device_setup_screen).
 final devicesProvider = StateProvider<List<PairedDevice>>((ref) => const []);
 
+/// On/off settings of the signed-in account (notification categories, data
+/// sharing, units). Saved on the device per account and reloaded when another
+/// account signs in. Shown in Settings (Profile → Settings).
 final settingsProvider = NotifierProvider<SettingsNotifier, Map<String, bool>>(SettingsNotifier.new);
 
 class SettingsNotifier extends Notifier<Map<String, bool>> {
-  @override
-  Map<String, bool> build() => {
-        'guardian_alerts': true,
-        'morning_report': true,
-        'bedtime_reminder': true,
-        'weekly_summary': false,
-        'share_doctor': false,
-        'improve_models': true,
-        'metric_units': true,
-      };
+  static const defaults = <String, bool>{
+    // Master switch for NUVIA's notifications on this phone (alarms are separate).
+    'notifications_enabled': true,
+    'guardian_alerts': true,
+    'morning_report': true,
+    'weekly_summary': false,
+    'share_doctor': false,
+    'improve_models': true,
+    'metric_units': true,
+  };
 
-  void toggle(String key) => state = {...state, key: !(state[key] ?? false)};
+  static const storePrefix = 'settings_v1:';
+
+  String _email = '';
+
+  @override
+  Map<String, bool> build() {
+    _email = ref.watch(userProvider.select((u) => u.email.trim().toLowerCase()));
+    final saved = readAccountJson(ref, storePrefix, _email);
+    return {
+      for (final e in defaults.entries) e.key: saved[e.key] is bool ? saved[e.key] as bool : e.value,
+    };
+  }
+
+  void toggle(String key) => set(key, !(state[key] ?? false));
+
+  void set(String key, bool value) {
+    if (state[key] == value) return;
+    state = {...state, key: value};
+    writeAccountJson(ref, storePrefix, _email, state);
+  }
 }
 
+/// Index into the language list. The app is English-only for now (there are no
+/// translations yet), so Settings shows the language without a selector.
 final languageProvider = StateProvider<int>((ref) => 0); // 0 = English, 1 = العربية
 
 // ───────────── Module 2 · Live monitoring ─────────────

@@ -25,6 +25,7 @@ dependencies:
   pdf: ^3.13.1               # real PDF reports (export sheet, doctor clinical summary)
   flutter_local_notifications: ^18.0.1 # Personalization: wind-down, jet-lag and pre-shift nap reminders (local, no backend)
   timezone: '>=0.9.4 <0.11.0' # exact instants for scheduled local notifications
+  audioplayers: ^6.1.0       # Settings: preview and test the bundled alarm sounds
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -32,3 +33,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/sounds/alarms/
+    - assets/sounds/child/

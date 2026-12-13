@@ -137,7 +137,7 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
   }
 
   /// Sends the summary and every night to the doctor. Asks for permission
-  /// first if "Share with my doctor" is off in Profile.
+  /// first if "Share with my doctor" is off in Settings → Privacy.
   Future<void> _sendToDoctor() async {
     if (!(ref.read(settingsProvider)['share_doctor'] ?? false)) {
       final allow = await showDialog<bool>(
@@ -148,7 +148,7 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
           title: Text('Share with your doctor?', style: AppText.display(18)),
           content: Text(
             'Your doctor will see the reports you send from NUVIA. '
-            'You can turn this off any time in Profile → Privacy.',
+            'You can turn this off any time in Profile → Settings → Privacy.',
             style: AppText.body(14),
           ),
           actions: [
